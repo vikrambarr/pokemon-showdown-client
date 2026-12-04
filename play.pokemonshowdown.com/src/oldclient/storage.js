@@ -56,7 +56,7 @@ Storage.bg = {
 			if (location.host === 'smogtours.psim.us') {
 				bgid = 'shaymin';
 			} else if (location.host === Config.routes.client || bgid === 'waterfall') {
-				var bgs = ['horizon', 'ocean', 'shaymin', 'charizards', 'psday'];
+				var bgs = ['horizon', 'ocean', 'waterfall', 'shaymin', 'charizards'];
 				bgid = bgs[Math.floor(Math.random() * bgs.length)];
 			} else {
 				$(document.body).css({

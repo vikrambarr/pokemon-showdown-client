@@ -1367,3 +1367,34 @@
 	border-radius: 3px;
 	box-shadow: 0 0 0 4px var(--dexedited);
 }
+
+.backdrop {
+	image-rendering: pixelated;
+}
+.newmoonweather {
+	background: #594276 url(../fx/weather-newmoon.png) no-repeat scroll left top;
+	color: #5a365b;
+}
+.thunderstormweather {
+	background: #594276 url(../fx/weather-thunderstorm.png) no-repeat scroll left top;
+	color: #5a365b;
+}
+.falloutweather {
+	background: #594276 url(../fx/weather-fallout.png) no-repeat scroll left top;
+	color: #5a365b;
+}
+.stickyterrainweather {
+	background: #82448a url(../fx/weather-stickyterrain.png) no-repeat scroll left top;
+	color: #6c2d6e;
+}
+.status.frb {
+	background: #009AA4;
+}
+.roomcounters .usercount,
+.roomcounters button:hover .usercount {
+	background: url(https://play.pokemonshowdown.com/sprites/gen5ani/jirachi.gif) center no-repeat;
+}
+.roomcounters .battlecount,
+.roomcounters button:hover .battlecount {
+	background: url(https://play.pokemonshowdown.com/sprites/gen5ani/victini.gif) center no-repeat;
+}
