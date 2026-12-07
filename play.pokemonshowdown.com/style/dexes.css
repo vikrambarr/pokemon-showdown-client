@@ -453,26 +453,8 @@
 .dexfamily li.dexaddrow {
 	padding: 5px 0 6px;
 }
-.dexstaged .setchart,
-.dexstaged .setchart-nickname,
-.dexstagekey,
 .dexsentence.dexhued {
 	background-color: hsl(var(--hue), var(--dextint));
-}
-.dexstagekeys {
-	float: right;
-	margin: 3px 2px 0 0;
-}
-.dexstagekey {
-	display: inline-block;
-	width: 18px;
-	margin-left: 4px;
-	border: 1px solid #999999;
-	border-radius: 4px;
-	text-align: center;
-	font-size: 9pt;
-	font-weight: bold;
-	line-height: 16px;
 }
 .dexfamilyhead h3 {
 	margin: 10px 0 0 2px;
@@ -760,6 +742,21 @@
 .dexmonchart .dexshortdesc {
 	position: relative;
 	z-index: 1;
+}
+.dexmonchart .setdetails {
+	display: flex;
+	overflow: hidden;
+	white-space: nowrap;
+}
+.dexmonchart .setdetails .detailcell {
+	float: none;
+	flex: none;
+}
+.dexmonchart .setdetails .detailcell:last-child {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .dexeffectchart .setcol-moves .setcell:first-child {
 	margin-top: 42px;

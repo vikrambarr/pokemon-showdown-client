@@ -106,7 +106,8 @@
 			buf += '<label class="label">Dex: <strong>' + BattleLog.escapeHTML(details.dex) + '</strong></label> ';
 			var mod = BattleLog.escapeHTML(details.mod);
 			buf += '<label class="label">Mod: ' + (this.dexEditable ? '<button class="select" name="selectDexMod">' + mod + '</button>' : '<strong>' + mod + '</strong>') + '</label> ';
-			buf += '<label class="label">Game type: <strong>' + BattleLog.escapeHTML(FORMAT_GAME_TYPES[details.gameType] || details.gameType) + '</strong></label></p>';
+			var gameType = BattleLog.escapeHTML(FORMAT_GAME_TYPES[details.gameType] || details.gameType);
+			buf += '<label class="label">Game type: ' + (this.dexEditable ? '<button class="select" name="selectDexGameType">' + gameType + '</button>' : '<strong>' + gameType + '</strong>') + '</label></p>';
 			if (this.dexEditable) {
 				buf += '<p><label class="label">Name: <input type="text" class="textbox" name="formatname" value="' + BattleLog.escapeHTML(details.name) + '" size="20" maxlength="40" /></label> ' +
 					'<button class="button" name="newDexFormat"><i class="fa fa-plus"></i> New format</button> ' +
@@ -307,7 +308,7 @@
 			}
 		},
 		refreshDexFormat: function (changed) {
-			if (changed || !this.dexFormat || !this.dexFormatDetails) {
+			if (changed || !this.dexFormat || this.dexFormatId !== this.dexFormat) {
 				this.dexFormatId = '';
 				this.showDexTab('formats');
 				return;
@@ -355,6 +356,17 @@
 				var current = details.mods.filter(function (each) { return each.name === details.mod; })[0];
 				if (!current || mod !== current.id) room.saveDexFormat({ mod: mod });
 			} });
+		},
+		selectDexGameType: function (value, button) {
+			var room = this;
+			var details = this.dexFormatDetails;
+			app.addPopup(DexModPopup, {
+				details: { mods: Object.keys(FORMAT_GAME_TYPES).map(function (id) { return { id: id, name: FORMAT_GAME_TYPES[id] }; }), mod: FORMAT_GAME_TYPES[details.gameType] },
+				sourceEl: button,
+				pick: function (gameType) {
+					if (gameType !== details.gameType) room.saveDexFormat({ gameType: gameType });
+				}
+			});
 		},
 		renameDexFormat: function (e) {
 			var name = $.trim(e.currentTarget.value);

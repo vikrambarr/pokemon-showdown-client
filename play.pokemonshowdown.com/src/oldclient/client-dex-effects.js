@@ -93,7 +93,12 @@
 			suppressWeather: "Turns off the weather's effects while it's out."
 		},
 		Items: {
-			ignoreKlutz: "Still works when the holder has Klutz."
+			ignoreKlutz: "Still works when the holder has Klutz.",
+			isBerry: "Counts as a Berry for effects like Harvest and Cheek Pouch.",
+			isChoice: "Is a Choice item, so its move lock stays on.",
+			isGem: "Counts as a Gem.",
+			isPokeball: "Is a Poké Ball.",
+			isPrimalOrb: "Is a Primal Orb, which can't be suppressed."
 		},
 		Conditions: {
 			affectsFainted: "Keeps working on fainted Pokémon.",
@@ -105,6 +110,7 @@
 		['pp', "PP", 'pp'], ['priority', "Priority", 'priority']
 	];
 	var DAMAGE_STATS = 'overrideOffensivePokemon overrideOffensiveStat overrideDefensivePokemon overrideDefensiveStat';
+	var Z_MOVE = 'zMove zMoveType zMoveFrom';
 	var flagSentence = function (path, text, title) {
 		return [path, text, function (field) { return '<label class="checkbox">' + field(path, 'bool') + ' ' + text + '</label>'; }, true, title];
 	};
@@ -192,7 +198,24 @@
 				}, false, "Natural Gift"]
 			]],
 			["Held", [
-				['boosts', "Changes the holder's ___", function (field) { return 'Changes the holder\'s ' + field('boosts', 'boostlist'); }, false, "Holder's stat changes"]
+				['boosts', "Changes the holder's ___", function (field) { return 'Changes the holder\'s ' + field('boosts', 'boostlist'); }, false, "Holder's stat changes"],
+				['itemUser', "Is made for ___", function (field) { return 'Is made for ' + field('itemUser', 'names', 'name:Pokedex'); }, false, "Users"]
+			]],
+			["Forme", [
+				['megaStone', "Mega evolves ___ into ___", function (field) { return 'Mega evolves ' + field('megaStone', 'pairs', 'name:Pokedex'); }, false, "Mega Stone"],
+				['forcedForme', "Forces its holder into the forme ___", function (field) {
+					return 'Forces its holder into the forme ' + field('forcedForme', 'select', 'name:Pokedex');
+				}, false, "Forced forme"]
+			]],
+			["Z-Move", [
+				[Z_MOVE, "Turns ___-type moves or one move into a Z-Move", function (field) { return 'Turns ' + field(Z_MOVE, 'zmove'); }, false, "Z-Crystal"]
+			]],
+			["Type", [
+				['onPlate', "Makes Judgment and Arceus ___-type", function (field) { return 'Makes Judgment and Arceus ' + field('onPlate', 'select', 'type') + '-type'; }, false, "Plate"],
+				['onMemory', "Makes Multi-Attack and Silvally ___-type", function (field) {
+					return 'Makes Multi-Attack and Silvally ' + field('onMemory', 'select', 'type') + '-type';
+				}, false, "Memory"],
+				['onDrive', "Makes Techno Blast ___-type", function (field) { return 'Makes Techno Blast ' + field('onDrive', 'select', 'type') + '-type'; }, false, "Drive"]
 			]],
 			["Icon", [
 				['spriteFrom', "Uses the icon of ___", function (field) { return 'Uses the icon of ' + field('spriteFrom', 'select', 'ref:Items'); }, false, "Icon"],
@@ -345,6 +368,15 @@
 		return entries && entries.choices && entries.choices.names[id] || BattleMovedex[id] && BattleMovedex[id].name || String(value);
 	}
 
+	function megaText(megaStone, into) {
+		return Object.keys(megaStone || {}).map(function (name) { return name + into + megaStone[name]; }).join(', ');
+	}
+
+	function zMoveText(value, into) {
+		if (value[2]) return value[2] + into + (typeof value[0] === 'string' ? value[0] : "\u2014");
+		return value[1] ? value[1] + "-type moves" + into + "Z-Moves" : '';
+	}
+
 	function secondaryList(data) {
 		return data.secondaries || (data.secondary ? [data.secondary] : []);
 	}
@@ -353,6 +385,8 @@
 		if (entry[0] === 'secondaries') return secondaryList(data).map(secondaryText).join('; ');
 		if (entry[0] === 'critRatio willCrit') return data.willCrit ? "Always" : "Stage " + (data.critRatio || 1);
 		if (entry[0] === 'animations') return (data.animations || []).map(summaryName).join(", ");
+		if (entry[0] === 'megaStone') return megaText(data.megaStone, " \u2192 ");
+		if (entry[0] === Z_MOVE) return zMoveText([data.zMove, data.zMoveType, data.zMoveFrom], " \u2192 ");
 		if (entry[0] === 'ignoreImmunity') {
 			var ignored = data.ignoreImmunity;
 			return ignored === true ? "Ignored" : ignored ? "Ignored for " + Object.keys(ignored).filter(function (type) { return ignored[type]; }).join(", ") : "Respected";
@@ -412,7 +446,10 @@
 		if (control === 'secondaries') {
 			return (value || []).map(function (secondary) { return escape(secondaryText(secondary)); }).join('<br />') || '&mdash;';
 		}
+		if (control === 'zmove') return escape(zMoveText(value, " into ")) || '&mdash;';
 		if (blank(value)) return '&mdash;';
+		if (control === 'names') return escape(value.join(', '));
+		if (control === 'pairs') return escape(megaText(value, " into "));
 		if (control === 'accuracy' && value === true) return '&mdash;';
 		if (control === 'priority') return priorityText(value);
 		if (control === 'boostlist') return escape(boostsText(value)) || '&mdash;';
@@ -501,6 +538,24 @@
 			var animations = Array.isArray(value) ? value : options;
 			return '<select class="button dexsearch' + cls + '" data-default="' + options.join(' ') + '">' + optionsHTML(moves, animations[0], '&mdash;') + '</select> then ' +
 				'<select class="button dexsearch' + cls + '">' + optionsHTML(moves, animations[1], '&mdash;') + '</select>';
+		case 'names':
+			var names = selectOptions(options, view);
+			if (!names) return controlHTML('text', (value || []).join(', '), null, view, className);
+			return (value || []).concat(['']).map(function (name) {
+				return '<select class="button dexsearch">' + optionsHTML(names, name, name ? '&mdash;' : '+ Pok&eacute;mon') + '</select>';
+			}).join(' ');
+		case 'pairs':
+			var species = selectOptions(options, view) || [];
+			return Object.keys(value || {}).concat(['']).map(function (name) {
+				return '<span class="dexmegapair"><select class="button dexsearch">' + optionsHTML(species, name, '&mdash;') + '</select> into ' +
+					'<select class="button dexsearch">' + optionsHTML(species, name ? value[name] : '', '&mdash;') + '</select></span>';
+			}).join(', ');
+		case 'zmove':
+			var zMoves = selectOptions('name:Moves', view) || [];
+			var sources = [{ group: "Types" }].concat(selectOptions('type', view).map(function (type) { return ['type:' + type, type + '-type moves']; }),
+				[{ group: "Moves" }], zMoves.map(function (move) { return ['move:' + move[0], move[1]]; }));
+			return '<select class="button dexsearch">' + optionsHTML(sources, value[2] ? 'move:' + value[2] : value[1] ? 'type:' + value[1] : '', '&mdash;') + '</select> into ' +
+				(value[2] ? '<select class="button dexsearch">' + optionsHTML(zMoves, typeof value[0] === 'string' ? value[0] : '', '&mdash;') + '</select>' : 'Z-Moves');
 		case 'textarea':
 			return '<textarea class="textbox" rows="3">' + escape(blank(value) ? '' : String(value)) + '</textarea>';
 		case 'select':
@@ -623,6 +678,22 @@
 			return String(immunity) === inputs.eq(0).attr('data-default') ? null : immunity;
 		case 'pick':
 			return inputs.val() === inputs.attr('data-default') ? null : inputs.val();
+		case 'names':
+			var names = inputs.map(function () { return this.value.split(','); }).get().map($.trim).filter(function (name, i, all) {
+				return name && all.indexOf(name) === i;
+			});
+			return names.length ? names : null;
+		case 'pairs':
+			var megaStone = {};
+			$wrap.find('.dexmegapair').each(function () {
+				var pair = $(this).find('select');
+				if (pair.eq(0).val() && pair.eq(1).val()) megaStone[pair.eq(0).val()] = pair.eq(1).val();
+			});
+			return $.isEmptyObject(megaStone) ? null : megaStone;
+		case 'zmove':
+			var source = inputs.eq(0).val().split(':');
+			if (source[0] === 'type') return { zMove: true, zMoveType: source[1], zMoveFrom: null };
+			return { zMove: source[1] && inputs.eq(1).val() || null, zMoveType: null, zMoveFrom: source[1] || null };
 		case 'animations':
 			var chosen = inputs.map(function () { return this.value; }).get().filter(Boolean);
 			return chosen.length && chosen.join(' ') !== inputs.first().attr('data-default') ? chosen : null;
@@ -782,7 +853,7 @@
 			var cells = {
 				Moves: [['Target', 'target', 'select', MOVE_TARGETS], ['Learned by']],
 				Abilities: [['Pokémon']],
-				Items: []
+				Items: [['Used by']]
 			}[table];
 			for (var c = 0; c < cells.length; c++) {
 				buf += '<div class="setcell' + (cells[c][1] ? '' : ' setcell-learnset') + '"><label' + (cells[c][1] ? '' : ' class="dexlearnsetlabel" data-name="' + cells[c][0] + '"') + '>' + cells[c][0] + '</label>';
@@ -794,7 +865,7 @@
 
 			buf += '<div class="setcol setcol-stats">' + this.dexEffectStatsHTML(data) + '</div>';
 			buf += '</div></li></ol></div>';
-			if (table === 'Moves' || table === 'Abilities') buf += '<div class="teambuilder-results" data-panel="list"></div>';
+			buf += '<div class="teambuilder-results" data-panel="list"></div>';
 			buf += '<div class="teambuilder-results" data-panel="picker"></div>';
 			if (FLAGS[table] || PROPERTIES[table]) buf += '<div class="dexstatresults dexeffectpanel" data-panel="flags"></div>';
 			buf += '<div class="dexstatresults dexeffectpanel" data-panel="fields">' + this.dexEffectFieldsHTML(data) + '</div>';
@@ -806,7 +877,7 @@
 			this.dexPicker = null;
 			this.$('.dexmonpage pre select.dexinline').each(function () { fitInline(this); });
 
-			if (table === 'Moves' || table === 'Abilities') this.setupDexEffectList();
+			this.setupDexEffectList();
 			this.showDexEffectPanel(this.dexPanel, true);
 			this.$('.dexmonpage [data-panel]').each(function () {
 				if (scrolls[this.dataset.panel]) this.scrollTop = scrolls[this.dataset.panel];
@@ -1477,6 +1548,9 @@
 			var effect = this.dexEffect;
 			if (effect.table === 'Moves') return this.setupDexMoveLearners();
 			var view = this.dexView;
+			var data = this.dexEffectValues();
+			var megaStone = data.megaStone || {};
+			var users = (data.itemUser || []).concat(Object.keys(megaStone), Object.keys(megaStone).map(function (name) { return megaStone[name]; }), data.forcedForme || []).map(toID);
 			var $results = this.$('.dexmonpage [data-panel=list]');
 			var search = this.dexListSearch = DexViews.ui.panelSearch($results);
 			viewSearch(search, view, function (typedSearch) {
@@ -1484,7 +1558,9 @@
 				typedSearch.getBaseResults = function () {
 					return DexViews.ui.dropEmptyHeaders(getBaseResults.call(this).filter(function (row) {
 						if (row[0] !== 'pokemon') return true;
-						var abilities = this.dex.species.get(row[1]).abilities;
+						var species = this.dex.species.get(row[1]);
+						if (effect.table === 'Items') return users.indexOf(species.id) >= 0 || (species.requiredItems || []).map(toID).indexOf(effect.id) >= 0;
+						var abilities = species.abilities;
 						return Object.keys(abilities).some(function (slot) { return toID(abilities[slot]) === effect.id; });
 					}, this), 'pokemon');
 				};
@@ -1620,18 +1696,19 @@
 					if (category && this.dexEffectValues().category !== 'Status') fields.category = category;
 				}
 			}
+			if ($wrap.find('.dexmegapair').filter(function () { return $(this).find('select').filter(function () { return this.value; }).length === 1; }).length) return;
 			this.saveDexEffect(fields);
 			var edited = $(e.currentTarget).closest('.dexsentence').attr('data-attribute');
 			if (edited) (this.dexAddedAttributes = this.dexAddedAttributes || {})[edited] = true;
 			$(e.currentTarget).filter('.dexboostcell').toggleClass('dexboostup', Number(e.currentTarget.value) > 0).toggleClass('dexboostdown', Number(e.currentTarget.value) < 0);
 			if (this.dexConditionBox) return;
 			var data = this.dexEffectValues();
-			if (['type', 'category'].indexOf($wrap.attr('data-path')) >= 0 ||
-				['immunity', 'fixeddamage', 'boostlist', 'secondaries'].indexOf($wrap.attr('data-control')) >= 0) return this.renderDexEffect();
+			if (['type', 'category', 'forcedForme'].indexOf($wrap.attr('data-path')) >= 0 ||
+				['immunity', 'fixeddamage', 'boostlist', 'secondaries', 'names', 'pairs', 'zmove'].indexOf($wrap.attr('data-control')) >= 0) return this.renderDexEffect();
 			if (this.$('.dexmonpage [data-path="' + $wrap.attr('data-path') + '"]').length > 1) return this.renderDexEffect();
 			this.$('.dexmonpage .dexmoveicons').html(this.dexEffectIconHTML(data));
 			this.$('.dexmonpage .setcol-stats').html(this.dexEffectStatsHTML(data));
-			this.$('.dexmonpage .setstats').toggleClass('cur', this.dexPanel === 'fields' && !!this.$('.dexmonpage [data-panel=list]').length);
+			this.$('.dexmonpage .setstats').toggleClass('cur', this.dexPanel === 'fields' && this.dexEffect.table !== 'Items');
 			this.markDexEdits();
 		},
 		resizeDexInline: function (e) {

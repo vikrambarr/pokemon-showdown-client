@@ -163,37 +163,7 @@
 		ids.forEach(function (id) {
 			if (!placed[id]) visit(id, sections[0].rows);
 		});
-		var stages = {};
-		var stageOf = function (id, depth) {
-			if (stages[id] === undefined) {
-				var from = parents[id] || bases[id];
-				stages[id] = from && depth < 20 ? stageOf(from, depth + 1) + (parents[id] ? 1 : 0) : 0;
-			}
-			return stages[id];
-		};
-		var last = Math.max.apply(null, ids.map(function (id) { return stageOf(id, 0); }));
-		sections.forEach(function (section) {
-			section.rows.forEach(function (row) {
-				if (!row.species || !last) return;
-				row.stage = stageOf(row.species.id, 0) + 1;
-				row.hue = Math.round((row.stage - 1) * 280 / last);
-			});
-		});
 		return sections.filter(function (section) { return section.rows.length; });
-	}
-
-	function stageHue(view, species) {
-		var hue;
-		dexFamily(view, species).forEach(function (section) {
-			section.rows.forEach(function (row) {
-				if (row.species && row.species.id === species.id) hue = row.hue;
-			});
-		});
-		return stageAttrs(hue);
-	}
-
-	function stageAttrs(hue) {
-		return hue === undefined ? '' : ' class="dexstaged" style="--hue: ' + hue + '"';
 	}
 
 	var COLORS = ['Black', 'Blue', 'Brown', 'Gray', 'Green', 'Pink', 'Purple', 'Red', 'White', 'Yellow'];
@@ -491,14 +461,7 @@
 			var editable = this.dexEditable;
 			var entries = DexViews.entries[view.dexid];
 			var family = dexFamily(view, species);
-			var key = [];
-			$.each(family, function (i, section) {
-				$.each(section.rows, function (j, row) {
-					if (row.stage) key[row.stage - 1] = '<span class="dexstagekey" style="--hue: ' + row.hue + '">' + row.stage + '</span>';
-				});
-			});
-			var buf = '<div class="pad"><button name="closeDexPokemon" class="button"><i class="fa fa-chevron-left"></i> Pok&eacute;mon</button>' +
-				(key.length ? '<span class="dexstagekeys">' + key.join('') + '</span>' : '') + '</div>';
+			var buf = '<div class="pad"><button name="closeDexPokemon" class="button"><i class="fa fa-chevron-left"></i> Pok&eacute;mon</button></div>';
 			buf += '<div class="teamchartbox dexfamily"><ol class="teamchart">';
 			$.each(family, function (i, section) {
 				if (section.title) buf += '<li class="dexfamilyhead"><h3>' + section.title + '</h3></li>';
@@ -511,7 +474,7 @@
 						buf += '</li>';
 						return;
 					}
-					buf += '<li data-species="' + BattleLog.escapeHTML(row.species.name) + '"' + stageAttrs(row.hue) + '><div class="setmenu"><button name="copyDexPokemon" value="' + BattleLog.escapeHTML(row.species.name) + '"><i class="fa fa-plus"></i>Add to Dex</button>';
+					buf += '<li data-species="' + BattleLog.escapeHTML(row.species.name) + '"><div class="setmenu"><button name="copyDexPokemon" value="' + BattleLog.escapeHTML(row.species.name) + '"><i class="fa fa-plus"></i>Add to Dex</button>';
 					if (editable) buf += room.dexMembershipHTML(row.species);
 					buf += '</div>' + room.dexSpeciesRowHTML(row.species, editable) + '</li>';
 					if (editable && !inBattle(row.species)) {
@@ -529,7 +492,7 @@
 			}
 			this.scaleDex();
 			var current = this.$('.dexfamily li[data-species="' + BattleLog.escapeHTML(species.name) + '"]')[0];
-			if (current && current.previousElementSibling) current.scrollIntoView({ block: 'nearest' });
+			if (current && current.previousElementSibling) current.scrollIntoView({ block: 'start' });
 		},
 		openDexForme: function (name) {
 			this.openDexPokemon(name);
@@ -955,7 +918,7 @@
 				this.dexConditionPending = {};
 			}
 
-			buf += '<div class="teamchartbox individual"><ol class="teamchart"><li' + stageHue(view, species) + '>';
+			buf += '<div class="teamchartbox individual"><ol class="teamchart"><li>';
 			buf += this.dexPokemonMenuHTML();
 			buf += this.dexSpeciesRowHTML(species, editable);
 			buf += '</li></ol></div>';
