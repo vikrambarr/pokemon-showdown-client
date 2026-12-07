@@ -66,6 +66,18 @@
 		];
 	}
 
+	function searchWorlds(exceptid) {
+		return function (query) {
+			return DexViews.ui.request('dexsearch', $.trim(query)).then(function (data) {
+				return data.dexes.filter(function (dex) {
+					return dex.id !== exceptid && !DexViews.list.some(function (other) { return other.id === dex.id; });
+				}).map(function (dex) {
+					return { value: dex.id, label: '[Gen ' + DexViews.genOf(dex.mod) + '] ' + dex.name, summary: dex };
+				});
+			});
+		};
+	}
+
 	function worldLabel(summary) {
 		var current = baseValue(summary);
 		var found = null;
@@ -98,16 +110,32 @@
 				}).join('');
 				return rows && section[0] ? menuSectionHTML(section[0], rows) : rows;
 			}).join('');
+			var found = (this.found || []).map(function (option, j) {
+				return '<li><button class="option" name="pickOption" value="found,' + j + '">' + BattleLog.escapeHTML(option.label) + '</button></li>';
+			}).join('');
+			if (found) buf += menuSectionHTML("Other dexes", found);
 			this.$('.dexpickoptions').html('<ul class="popupmenu dexpicklist">' + (buf || '<em>Nothing found</em>') + '</ul>');
 		},
 		searchPicks: function (e) {
-			this.query = e.currentTarget.value;
+			var self = this;
+			var query = this.query = e.currentTarget.value;
+			this.found = [];
 			this.render();
+			clearTimeout(this.searchTimer);
+			if (!this.data.search || !toID(query)) return;
+			this.searchTimer = setTimeout(function () {
+				self.data.search(query).then(function (options) {
+					if (self.query !== query) return;
+					self.found = options;
+					self.render();
+				}, function () {});
+			}, 200);
 		},
 		pickOption: function (value) {
 			var at = value.split(',');
-			var option = this.data.sections[at[0]][1][at[1]];
+			var option = at[0] === 'found' ? this.found[at[1]] : this.data.sections[at[0]][1][at[1]];
 			this.close();
+			if (option.summary) DexViews.know(option.summary);
 			if (option.value !== this.data.current) this.data.pick(option.value, option.label);
 		}
 	});
@@ -138,7 +166,11 @@
 			sourcePopup: app.popups.filter(function (popup) { return $.contains(popup.el, select); })[0],
 			sections: selectSections(select),
 			current: select.value,
-			pick: function (value) { $(select).val(value).trigger('change'); }
+			search: select.name === 'base' && searchWorlds(''),
+			pick: function (value, label) {
+				if (!$(select).find('option').filter(function () { return this.value === value; }).length) $(select).append(optionHTML(value, label, ''));
+				$(select).val(value).trigger('change');
+			}
 		});
 	}
 
@@ -268,7 +300,7 @@
 			var self = this;
 			var summary = this.room.curSummary;
 			app.addPopup(DexPickPopup, {
-				sourceEl: button, sourcePopup: this, current: baseValue(summary), sections: worldList(summary.id),
+				sourceEl: button, sourcePopup: this, current: baseValue(summary), sections: worldList(summary.id), search: searchWorlds(summary.id),
 				pick: function (base, label) { self.saveDexBase(base, label, button); }
 			});
 		},
@@ -769,7 +801,9 @@
 			'click .dextierpage a[data-entry]': 'clickDexTierEntry',
 			'change select[name=dexsource]': 'changeDexSource',
 			'click .dextypeedit td[data-defender]': 'cycleDexTypeMatchup',
-			'click .dextypeedit th[data-type]': 'openDexType'
+			'click .dextypeedit th[data-type]': 'openDexType',
+			'mouseenter .dexbuildertab': 'hoverDexTab',
+			'mouseleave .dexbuildertab': 'hoverDexTab'
 		},
 		initialize: function () {
 			this.$el.addClass('ps-room-light').addClass('scrollable');
@@ -928,8 +962,11 @@
 			var gen = DexViews.genOf(summary.mod);
 			var unused = { Abilities: gen <= 2 && "abilities", Items: gen <= 1 && "held items" };
 			return this.dexTabs(summary).map(function (tab) {
-				return '<button class="button dexbuildertab" name="showDexTab" value="' + tab[0] + '"' + (unused[tab[3]] ? ' disabled title="Gen ' + gen + ' has no ' + unused[tab[3]] + '"' : '') + '><i class="fa fa-' + tab[1] + '"></i>' + tab[2] + '</button>';
+				return '<button class="team dexbuildertab" name="showDexTab" value="' + tab[0] + '"' + (unused[tab[3]] ? ' disabled title="Gen ' + gen + ' has no ' + unused[tab[3]] + '"' : '') + '><span class="dextabicon"><i class="fa fa-' + tab[1] + '"></i></span>' + tab[2] + '<span class="dextabicon"><i class="fa fa-' + tab[1] + '"></i></span></button>';
 			}).join('');
+		},
+		hoverDexTab: function (e) {
+			$(e.currentTarget).toggleClass('team-hover', e.type === 'mouseenter');
 		},
 		renderBuilderDex: function (summary, loadedView) {
 			var sameView = this.dexBaseView === loadedView && this.dexSearch;
@@ -1940,19 +1977,17 @@
 			var self = this;
 			var dexid = this.id.slice(4);
 			var summary = DexViews.list.filter(function (dex) { return dex.id === dexid; })[0];
-			if (summary) return summary;
-			if (this.viewQuery) return this.viewQuery;
-			if (!DexViews.list.length || this.viewQuerying) return null;
+			if (summary && !DexViews.known[dexid]) return summary;
+			if (!DexViews.list.length || this.viewQuerying) return summary || null;
 			this.viewQuerying = true;
 			DexViews.query(dexid).then(function (data) {
-				data.formats.sort(DexViews.ui.compareFormats);
-				self.viewQuery = data;
-				self.update();
+				DexViews.know(data);
 			}, function () {
+				if (summary) return;
 				app.removeRoom(self.id);
 				app.addPopup(Popup, { message: "There's no dex called \"" + dexid + "\"." });
 			});
-			return null;
+			return summary || null;
 		},
 		update: function () {
 			var summary = this.viewedSummary();

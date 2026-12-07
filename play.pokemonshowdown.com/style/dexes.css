@@ -912,21 +912,34 @@
 	margin-bottom: 4px;
 }
 .dexbuildertabs {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+	display: flex;
+	flex-direction: column;
 	gap: 6px;
-	margin: 4px 10px 10px 0;
+	margin: 4px 15px 10px 7px;
 }
 .dexbuildertab {
+	display: grid;
+	grid-template-columns: 40px 110px 40px;
+	column-gap: 8px;
+	align-items: center;
+	justify-content: center;
 	width: 100%;
-	padding: 12px 4px;
+	height: 49px;
+	font-size: 14pt;
 	text-align: center;
 	white-space: nowrap;
 }
-.dexbuildertab .fa {
-	display: block;
+.dexbuildertab:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.dexbuildertab .dextabicon {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	height: 30px;
 	font-size: 16pt;
-	margin-bottom: 3px;
 }
 .dexmonchart .dextypeselects {
 	display: flex;

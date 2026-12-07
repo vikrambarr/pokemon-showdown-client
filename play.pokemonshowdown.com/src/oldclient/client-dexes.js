@@ -23,6 +23,7 @@
 	var requests = {};
 	var preloaded = {};
 	DexViews.list = [];
+	DexViews.known = {};
 	DexViews.formats = {};
 	DexViews.entries = {};
 	DexViews.formatDetails = {};
@@ -104,6 +105,33 @@
 	DexViews.query = function (dexid) {
 		return request('dex', dexid);
 	};
+
+	function inList(dexid) {
+		return DexViews.list.some(function (summary) { return summary.id === dexid; });
+	}
+
+	DexViews.know = function (summary) {
+		if (inList(summary.id) && !DexViews.known[summary.id]) return;
+		DexViews.known[summary.id] = summary;
+		app.trigger('response:dexes', DexViews.list.filter(function (other) { return other.id !== summary.id; }));
+	};
+
+	var triedFormats = {};
+
+	function needFormat(format) {
+		var formatid = toID(format);
+		if (!formatid || triedFormats[formatid] || /^gen\d/.test(formatid) || window.BattleFormats && BattleFormats[formatid]) return;
+		triedFormats[formatid] = 1;
+		request('dexformat', formatid).then(function (details) {
+			if (inList(details.dexid)) return;
+			DexViews.query(details.dexid).then(DexViews.know, function () {});
+		}, function () {});
+	}
+
+	function needTeamFormats() {
+		if (!window.BattleFormats || !DexViews.list.length) return;
+		$.each(Storage.teams || [], function (i, team) { needFormat(team.format); });
+	}
 
 	Storage.whenPrefsLoaded(function () {
 		if (Storage.prefs('bwgfx') === undefined) Storage.prefs('bwgfx', true);
@@ -287,6 +315,7 @@
 		},
 		update: function () {
 			update.apply(this, arguments);
+			needTeamFormats();
 			if (this.curTeam || !Storage.teams) return;
 			var self = this;
 			var waiting = [];
@@ -309,7 +338,11 @@
 			var previous = {};
 			$.each(DexViews.list, function (i, summary) { previous[summary.id] = summary; });
 			DexViews.list = list.map(function (summary) { return summary.hash ? summary : previous[summary.id]; });
+			$.each(DexViews.known, function (id, summary) {
+				if (!inList(id)) DexViews.list.push(summary);
+			});
 			addFormats();
+			needTeamFormats();
 			if (app.rooms.teambuilder) app.rooms.teambuilder.updateFolderList();
 			if (app.rooms.rooms) app.rooms.rooms.updateDexSearch();
 			$.each(dexRooms(), function (i, room) {
@@ -335,7 +368,7 @@
 			app.addPopup(Popup, { htmlMessage: data.error ? BattleLog.escapeHTML(data.error) : BattleLog.sanitizeHTML(data.html) });
 			app.send('/crq dexes');
 		});
-		$.each(['dex', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexupload', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors'], function (i, cmd) {
+		$.each(['dex', 'dexsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexupload', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors'], function (i, cmd) {
 			app.on('response:' + cmd, function (data) {
 				answer(cmd, data);
 			});
@@ -973,7 +1006,7 @@
 			this.$el.append(
 				'<div data-workspace="create"><div class="pad dexsearchpage">' + HIDE_BUTTON +
 				'<h2>Search dexes</h2><form class="dexsearch"><p><label>Dex or creator:<br />' +
-				'<input type="search" class="textbox" name="dexsearch" placeholder="(blank = all dexes)" size="30" autocomplete="off" /></label></p>' +
+				'<input type="search" class="textbox" name="dexsearch" placeholder="(blank = official dexes)" size="30" autocomplete="off" /></label></p>' +
 				'<p><button type="submit" class="button"><i class="fa fa-search"></i> <strong>Search</strong></button></p></form>' +
 				'<div class="dexresults" style="max-width:480px"><p><em style="font-size:20pt">Loading...</em></p></div></div></div>'
 			);
@@ -993,21 +1026,26 @@
 			var $results = this.$('.dexresults');
 			if (!$results.length || !DexViews.list.length) return;
 			var query = toID(this.$('input[name=dexsearch]').val());
+			clearTimeout(this.dexSearchTimer);
 			if (!query) {
-				$results.html(
-					dexSection("Official dexes", DexViews.list.filter(function (summary) { return summary.official; })) +
-					dexSection("Dexes", DexViews.list.filter(function (summary) { return !summary.official; }))
-				);
+				$results.html(dexSection("Official dexes", DexViews.list.filter(function (summary) { return summary.official; })));
 				return;
 			}
-			var named = DexViews.list.filter(function (summary) { return toID(summary.name).includes(query); });
-			var byUser = DexViews.list.filter(function (summary) {
-				return [summary.owner].concat(summary.editors || []).some(function (name) { return toID(name).includes(query); });
-			});
-			$results.html(
-				dexSection("Dex names", named) + dexSection("Made by", byUser) ||
-				'<p><em>No dexes or users match "' + BattleLog.escapeHTML(this.$('input[name=dexsearch]').val()) + '".</em></p>'
-			);
+			var self = this;
+			var text = $.trim(this.$('input[name=dexsearch]').val());
+			this.dexSearchTimer = setTimeout(function () {
+				request('dexsearch', text).then(function (data) {
+					if ($.trim(self.$('input[name=dexsearch]').val()) !== text) return;
+					var named = data.dexes.filter(function (summary) { return toID(summary.name).includes(query); });
+					var byUser = data.dexes.filter(function (summary) {
+						return [summary.owner].concat(summary.editors || []).some(function (name) { return toID(name).includes(query); });
+					});
+					$results.html(
+						dexSection("Dex names", named) + dexSection("Made by", byUser) ||
+						'<p><em>No dexes or users match "' + BattleLog.escapeHTML(text) + '".</em></p>'
+					);
+				}, function () {});
+			}, 200);
 		},
 		clickDex: function (e) {
 			e.preventDefault();
@@ -1015,6 +1053,17 @@
 			openDexPage(app, e.currentTarget.dataset.dex);
 		}
 	});
+
+	var addRoom = window.App.prototype._addRoom;
+	window.App.prototype._addRoom = function (id) {
+		if (id.slice(0, 7) === 'battle-') needFormat(id.split('-')[1]);
+		return addRoom.apply(this, arguments);
+	};
+	var updateChallenges = window.MainMenuRoom.prototype.updateChallenges;
+	window.MainMenuRoom.prototype.updateChallenges = function (data) {
+		$.each(data.challengesFrom || {}, function (userid, format) { needFormat(format); });
+		return updateChallenges.apply(this, arguments);
+	};
 
 	function openDexPage(app, dexid) {
 		if (app.workspace !== 'create') app.switchWorkspace('create');
