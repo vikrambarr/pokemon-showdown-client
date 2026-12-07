@@ -921,12 +921,14 @@
 		},
 		dexTabs: function (summary) {
 			return summary.counts.map(function (count, i) {
-				return [i, TAB_ICONS[count.table], count.name];
+				return [i, TAB_ICONS[count.table], count.name, count.table];
 			}).concat([['tiers', 'sort-amount-desc', "Tiers"], ['formats', 'trophy', "Formats"]]);
 		},
 		dexTabsHTML: function (summary) {
+			var gen = DexViews.genOf(summary.mod);
+			var unused = { Abilities: gen <= 2 && "abilities", Items: gen <= 1 && "held items" };
 			return this.dexTabs(summary).map(function (tab) {
-				return '<button class="button dexbuildertab" name="showDexTab" value="' + tab[0] + '"><i class="fa fa-' + tab[1] + '"></i>' + tab[2] + '</button>';
+				return '<button class="button dexbuildertab" name="showDexTab" value="' + tab[0] + '"' + (unused[tab[3]] ? ' disabled title="Gen ' + gen + ' has no ' + unused[tab[3]] + '"' : '') + '><i class="fa fa-' + tab[1] + '"></i>' + tab[2] + '</button>';
 			}).join('');
 		},
 		renderBuilderDex: function (summary, loadedView) {

@@ -1028,7 +1028,8 @@
 			}
 			buf += '</div></div>';
 			buf += '<div class="setrow setrow-abilities">';
-			buf += '<div class="setcell"><label>Abilities</label><div class="textbox dexchipbox dexabilitybox">' + this.dexChipsHTML('abilities', species, !editable) + '</div></div>';
+			var noAbilities = view.gen <= 2;
+			buf += '<div class="setcell"><label>Abilities</label><div class="textbox dexchipbox dexabilitybox' + (noAbilities ? ' dexunused" title="Gen ' + view.gen + ' has no abilities' : '') + '">' + this.dexChipsHTML('abilities', species, !editable || noAbilities) + '</div></div>';
 			buf += '</div></div>';
 
 			buf += '<div class="setcol setcol-moves">';
@@ -1211,10 +1212,11 @@
 		dexChipsHTML: function (field, species, readonly) {
 			var entries = chipsOf(species, field);
 			var placeholder = CHIP_FIELDS[field][1];
+			var unused = field === 'abilities' && this.dexView.gen < 5 ? ['H', 'S'] : [];
 			var chips = entries.map(function (entry, i) {
-				return '<span class="dexchip"' + (readonly || !entry[0] ? '' : ' draggable="true" data-index="' + i + '"') + '>' + (entry[0] ? '<small>' + entry[0] + ':</small> ' : '') + BattleLog.escapeHTML(entry[1]) +
+				return '<span class="dexchip' + (unused.includes(entry[0]) ? ' dexunused" title="Gen ' + this.dexView.gen + ' has no hidden abilities' : '') + '"' + (readonly || !entry[0] ? '' : ' draggable="true" data-index="' + i + '"') + '>' + (entry[0] ? '<small>' + entry[0] + ':</small> ' : '') + BattleLog.escapeHTML(entry[1]) +
 					(readonly ? '' : ' <button class="dexchipx" name="removeDexChip" value="' + field + '|' + BattleLog.escapeHTML(entry[1]) + '" tabindex="-1">&times;</button>') + '</span>';
-			}).join('');
+			}, this).join('');
 			if (readonly) return chips || '<span class="dexplaceholder">' + placeholder + '</span>';
 			return chips + '<input type="text" class="chartinput dexchipinput" name="' + field + '"' + (entries.length ? '' : ' placeholder="' + placeholder + '"') + ' autocomplete="off" />';
 		},
@@ -1470,8 +1472,9 @@
 				if (entries.length && entries[0][0] !== '0') entries[0] = ['0', entries[0][1]];
 			} else {
 				var used = entries.map(function (entry) { return entry[0]; });
-				var slot = ['0', '1', 'H', 'S'].filter(function (free) { return !used.includes(free); })[0];
-				if (!slot) return app.addPopup(Popup, { message: "A Pok\u00e9mon can have at most four abilities." });
+				var slots = this.dexView.gen < 5 ? ['0', '1'] : ['0', '1', 'H', 'S'];
+				var slot = slots.filter(function (free) { return !used.includes(free); })[0];
+				if (!slot) return app.addPopup(Popup, { message: "A Pok\u00e9mon can have at most " + (slots.length > 2 ? "four" : "two") + " abilities" + (slots.length > 2 ? "." : " in Gen " + this.dexView.gen + ".") });
 				entries.push([slot, name]);
 			}
 			this.setDexAbilities(entries);
@@ -1573,6 +1576,12 @@
 		slideDexStat: function (e) {
 			var stat = e.currentTarget.name.slice(11);
 			var value = Number(e.currentTarget.value);
+			var twin = this.dexView.gen === 1 && { spa: 'spd', spd: 'spa' }[stat];
+			var $twin = twin ? this.$('.dexmonpage input[name=statslider-' + twin + ']') : $();
+			if ($twin.length && Number($twin.val()) !== value) {
+				$twin.val(value);
+				this.slideDexStat({ currentTarget: $twin[0] });
+			}
 			var color = Math.min(Math.floor(value * 180 / 255), 360);
 			e.currentTarget.style.setProperty('--fill', 'hsl(' + color + ',85%,45%)');
 			e.currentTarget.style.setProperty('--pct', (value * 100 / 255) + '%');

@@ -1398,3 +1398,6 @@
 .roomcounters button:hover .battlecount {
 	background: url(https://play.pokemonshowdown.com/sprites/gen5ani/victini.gif) center no-repeat;
 }
+.dexunused {
+	opacity: 0.5;
+}

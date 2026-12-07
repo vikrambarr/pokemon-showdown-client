@@ -15,6 +15,10 @@
 	var STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'];
 	var STATUSES = [['brn', "Burn"], ['par', "Paralysis"], ['slp', "Sleep"], ['frz', "Freeze"], ['psn', "Poison"], ['tox', "Toxic"]];
 	var CATEGORIES = ['Physical', 'Special', 'Status'];
+	function typeCategory(view, type) {
+		if (view.gen > 3 || !Dex.types.isName(type)) return '';
+		return Dex.getGen3Category(type);
+	}
 	var YES = [['true', "Yes"]];
 	var MOVE_TARGETS = [
 		['normal', "Adjacent"], ['any', "Any"], ['self', "Self"], ['adjacentAlly', "Adjacent ally"], ['adjacentAllyOrSelf', "Ally or self"],
@@ -875,17 +879,18 @@
 		},
 		dexEffectIconHTML: function (data) {
 			var table = this.dexEffect.table;
-			if (table === 'Moves') return this.dexEffectIconSelectHTML('type', data.type) + this.dexEffectIconSelectHTML('category', data.category);
+			if (table === 'Moves') return this.dexEffectIconSelectHTML('type', data.type) + this.dexEffectIconSelectHTML('category', data.category, typeCategory(this.dexView, data.type));
 			if (table === 'Items') {
 				return '<button class="dexspritebutton" name="showDexSprite" value="item"><span class="itemicon dexitemicon" style="' + Dex.getItemIcon($.extend({}, data, { id: this.dexEffect.id })) + '"></span></button>';
 			}
 			return '<i class="fa fa-' + ICONS[table] + ' dexeffecticon"></i>';
 		},
-		dexEffectIconSelectHTML: function (path, value) {
+		dexEffectIconSelectHTML: function (path, value, locked) {
 			var view = this.dexView;
 			var icon = function (name) { return path === 'type' ? Dex.getTypeIcon(name) : Dex.getCategoryIcon(name); };
 			if (!this.dexEffectCanEdit(path)) return '<span data-edit="' + path + '" title="' + escape(value) + '">' + icon(value) + '</span>';
 			var names = path === 'type' ? selectOptions('type', view) : CATEGORIES;
+			if (locked) names = names.filter(function (name) { return name === locked || name === 'Status' || name === value; });
 			var options = names.map(function (name) {
 				return '<option value="' + escape(name) + '"' + (name === value ? ' selected' : '') + '>' + icon(name) + '</option>';
 			}).join('');
@@ -1611,6 +1616,8 @@
 					$.each(value, function (each, part) { setPath(fields, each, part); });
 				} else {
 					setPath(fields, field, value);
+					var category = field === 'type' && this.dexEffect.table === 'Moves' && typeCategory(this.dexView, value);
+					if (category && this.dexEffectValues().category !== 'Status') fields.category = category;
 				}
 			}
 			this.saveDexEffect(fields);
