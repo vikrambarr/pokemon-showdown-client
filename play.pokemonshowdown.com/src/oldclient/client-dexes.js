@@ -344,7 +344,6 @@
 			addFormats();
 			needTeamFormats();
 			if (app.rooms.teambuilder) app.rooms.teambuilder.updateFolderList();
-			if (app.rooms.rooms) app.rooms.rooms.updateDexSearch();
 			$.each(dexRooms(), function (i, room) {
 				room.update();
 			});
@@ -353,15 +352,17 @@
 			if (!data) return;
 			if (data.dex) DexViews.layers[data.dex.hash] = DexViews.layers[data.dex.hash] || Promise.resolve(data.dex);
 			if (data.entries) preloaded[data.id] = { hash: data.hash, entries: data.entries };
-			if (app.rooms.dexbuilder && app.rooms.dexbuilder.answerDexEdit(data)) return;
+			var editing = dexRooms().filter(function (room) { return room.dexInFlight; })[0];
+			if (editing && editing.answerDexEdit(data)) return;
 			showSaveProblems(data.error ? [data.error] : [], data.stale);
-			if (app.rooms.dexbuilder && app.rooms.dexbuilder.saveState === 'saving') app.rooms.dexbuilder.setSaveState(data.error ? 'failed' : 'saved');
-			if (data.id !== undefined && app.rooms.dexbuilder) app.rooms.dexbuilder.curFolder = data.id || '';
+			var room = app.rooms['dex-' + data.id];
+			if (room && room.saveState === 'saving') room.setSaveState(data.error ? 'failed' : 'saved');
 			if (data.formatid) {
 				delete DexViews.formatDetails[data.formatid];
-				if (app.rooms.dexbuilder) app.rooms.dexbuilder.dexFormat = data.formatid;
+				if (room) room.dexFormat = data.formatid;
 			}
 			listDexes(data.dexes);
+			if (data.id) openDexPage(app, data.id);
 		});
 		app.on('response:dexfork response:dexforkline', function (data) {
 			if (!data) return;
@@ -978,7 +979,6 @@
 		var details = '[Gen ' + DexViews.genOf(summary.mod) + '] ' + summary.species + ' Pok&eacute;mon';
 		if (summary.formats.length) details += ', ' + summary.formats.length + (summary.formats.length === 1 ? ' format' : ' formats');
 		return '<div><a href="' + app.root + 'dex-' + BattleLog.escapeHTML(summary.id) + '" class="blocklink" data-dex="' + BattleLog.escapeHTML(summary.id) + '">' +
-			(summary.official ? OFFICIAL_BADGE : '') +
 			'<small>' + details + '<br /></small>' +
 			'<strong>' + BattleLog.escapeHTML(summary.name) + '</strong> by <strong>' + BattleLog.escapeHTML(summary.owner) + '</strong></a></div>';
 	}
@@ -988,35 +988,12 @@
 		return '<h2 class="rooms-chatrooms">' + BattleLog.escapeHTML(title) + '</h2>' + list.map(dexButton).join('');
 	}
 
-	var OFFICIAL_BADGE = '<span class="dexbadge"><i class="fa fa-check-circle"></i> Official</span>';
-
-	var HIDE_BUTTON = '<button class="button" style="float:right;font-size:10pt;margin-top:3px" name="closeHide"><i class="fa fa-caret-right"></i> Hide</button>';
-
-	var roomsInitialize = RoomsRoom.prototype.initialize;
-	var roomsFocus = RoomsRoom.prototype.focus;
-	_.extend(RoomsRoom.prototype, {
-		events: _.extend({}, RoomsRoom.prototype.events, {
-			'input input[name=dexsearch]': 'updateDexSearch',
-			'submit form.dexsearch': 'submitDexSearch',
-			'click a[data-dex]': 'clickDex'
-		}),
-		initialize: function () {
-			roomsInitialize.apply(this, arguments);
-			this.$('.pad').first().attr('data-workspace', 'battle');
-			this.$el.append(
-				'<div data-workspace="create"><div class="pad dexsearchpage">' + HIDE_BUTTON +
-				'<h2>Search dexes</h2><form class="dexsearch"><p><label>Dex or creator:<br />' +
+	var dexSearchPane = {
+		dexSearchHTML: function () {
+			return '<div class="pad dexsearchpage"><h2>Search dexes</h2><form class="dexsearch"><p><label>Dex or creator:<br />' +
 				'<input type="search" class="textbox" name="dexsearch" placeholder="(blank = official dexes)" size="30" autocomplete="off" /></label></p>' +
 				'<p><button type="submit" class="button"><i class="fa fa-search"></i> <strong>Search</strong></button></p></form>' +
-				'<div class="dexresults" style="max-width:480px"><p><em style="font-size:20pt">Loading...</em></p></div></div></div>'
-			);
-			this.$('[data-workspace]').hide().filter('[data-workspace="' + app.workspace + '"]').show();
-			this.updateDexSearch();
-		},
-		focus: function () {
-			if (app.workspace !== 'create') return roomsFocus.apply(this, arguments);
-			app.send('/crq dexes');
-			this.$('input[name=dexsearch]').focus();
+				'<div class="dexresults" style="max-width:480px"><p><em style="font-size:20pt">Loading...</em></p></div></div>';
 		},
 		submitDexSearch: function (e) {
 			e.preventDefault();
@@ -1052,6 +1029,17 @@
 			e.stopImmediatePropagation();
 			openDexPage(app, e.currentTarget.dataset.dex);
 		}
+	};
+
+	var menuInitialize = window.MainMenuRoom.prototype.initialize;
+	_.extend(window.MainMenuRoom.prototype, {
+		initialize: function () {
+			menuInitialize.apply(this, arguments);
+			this.$('button[name=joinRoom][value=teambuilder]').parent().after('<p><button class="button mainmenu2" name="openDexBuilder">Dexbuilder</button></p>');
+		},
+		openDexBuilder: function () {
+			app.joinRoom('dexbuilder', window.DexBuilderRoom);
+		}
 	});
 
 	var addRoom = window.App.prototype._addRoom;
@@ -1066,7 +1054,6 @@
 	};
 
 	function openDexPage(app, dexid) {
-		if (app.workspace !== 'create') app.switchWorkspace('create');
 		app.joinRoom('dex-' + dexid, window.DexViewRoom);
 	}
 
@@ -1077,16 +1064,14 @@
 	var renderRoomTab = Topbar.prototype.renderRoomTab;
 	Topbar.prototype.renderRoomTab = function (room) {
 		if (!room || !(room instanceof window.DexBuilderRoom)) return renderRoomTab.apply(this, arguments);
-		if (room.workspace && room.workspace !== app.workspace) return '';
-		var icon = room.type === 'dexview' ? 'book' : 'pencil-square-o';
-		return '<li><a class="roomtab button closable' + (app.curRoom === room || app.curSideRoom === room ? ' cur' : '') + '" href="' + app.root + room.id + '"><i class="fa fa-' + icon + '"></i> <span>' + BattleLog.escapeHTML(room.title) + '</span></a>' +
+		var icon = room.type !== 'dexview' ? 'folder-open-o' : room.dexEditable ? 'pencil-square-o' : 'book';
+		return '<li><a class="roomtab button closable' + (app.curRoom === room || app.curSideRoom === room ? ' cur' : '') + '" href="' + app.root + room.id + '"' + (room.type === 'dexview' ? ' draggable="true"' : '') + '><i class="fa fa-' + icon + '"></i> <span>' + BattleLog.escapeHTML(room.title) + '</span></a>' +
 			'<button class="closebutton" name="closeRoom" value="' + room.id + '" aria-label="Close"><i class="fa fa-times-circle"></i></button></li>';
 	};
 
 	var tryJoinRoom = window.App.prototype.tryJoinRoom;
 	window.App.prototype.tryJoinRoom = function (id) {
 		if (id === 'dexbuilder') {
-			if (this.workspace !== 'create') this.switchWorkspace('create');
 			return this.joinRoom(id, window.DexBuilderRoom);
 		}
 		if (!id || !id.startsWith('dex-')) return tryJoinRoom.apply(this, arguments);
@@ -1127,7 +1112,7 @@
 
 	DexViews.ui = {
 		request: request, compareFormats: compareFormats, openDexPage: openDexPage, DexConfirmPopup: DexConfirmPopup,
-		HIDE_BUTTON: HIDE_BUTTON, OFFICIAL_BADGE: OFFICIAL_BADGE, canEdit: canEdit, viewSearch: viewSearch, panelSearch: panelSearch, rowClasses: rowClasses, selectable: selectable,
+		dexSearchPane: dexSearchPane, canEdit: canEdit, viewSearch: viewSearch, panelSearch: panelSearch, rowClasses: rowClasses, selectable: selectable,
 		EFFECT_KINDS: EFFECT_KINDS, ENTRY_TABLES: ENTRY_TABLES, GETTERS: GETTERS, dexEntryResults: dexEntryResults, chartHTML: chartHTML, chartRowHTML: chartRowHTML, sentenceRowHTML: sentenceRowHTML,
 		dropEmptyHeaders: dropEmptyHeaders, shownInDex: shownInDex, learnRows: learnRows, showSaveProblems: showSaveProblems, listDexes: listDexes, setTierStyle: setTierStyle, searchView: searchView, tierHeader: tierHeader, changedValue: changedValue
 	};

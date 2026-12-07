@@ -730,7 +730,7 @@
 				this.dexConditionPending = {};
 			}
 			this.dexSpecies = null;
-			this.$('.dexsearchpage, .dexpage').hide();
+			this.$('.dexpage').hide();
 			this.$('.dexmonpage').show();
 			if (keep && this.dexEffectData) {
 				this.renderDexEffect();

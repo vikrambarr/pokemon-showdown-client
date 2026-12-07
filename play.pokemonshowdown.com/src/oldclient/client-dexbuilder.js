@@ -2,8 +2,6 @@
 
 	var DexViews = window.DexViews;
 	var DexConfirmPopup = DexViews.ui.DexConfirmPopup;
-	var OFFICIAL_BADGE = DexViews.ui.OFFICIAL_BADGE;
-	var PICKER_CARET = ' <i class="fa fa-caret-down dexpickercaret"></i>';
 	var TAB_ICONS = { Pokedex: 'paw', Moves: 'bolt', Abilities: 'star', Items: 'shopping-bag', TypeChart: 'th' };
 	var SINGLES_TIERS = ['AG', 'Uber', '(Uber)', 'OU', '(OU)', 'UUBL', 'UU', 'RUBL', 'RU', 'NUBL', 'NU', '(NU)', 'PUBL', 'PU', '(PU)', 'ZUBL', 'ZU', 'NFE', 'LC', 'Illegal', 'Unreleased'];
 	var DOUBLES_TIERS = ['DUber', '(DUber)', 'DOU', 'DBL', '(DOU)', 'DUU', '(DUU)', 'NFE', 'LC', 'Illegal', 'Unreleased'];
@@ -798,7 +796,9 @@
 		title: 'Dexbuilder',
 		events: {
 			'click .selectFolder': 'selectFolder',
-			'change select[name=dexpicker]': 'selectFolder',
+			'input input[name=dexsearch]': 'updateDexSearch',
+			'submit form.dexsearch': 'submitDexSearch',
+			'click a[data-dex]': 'clickDex',
 			'input input[name=pokemonsearch]': 'searchPokemon',
 			'keydown input[name=pokemonsearch]': 'searchPokemonKey',
 			'click .dexpokemon a[data-entry]': 'clickDexEntry',
@@ -814,7 +814,6 @@
 		},
 		initialize: function () {
 			this.$el.addClass('ps-room-light').addClass('scrollable');
-			this.curFolder = '';
 			this.update();
 		},
 		focus: function (e) {
@@ -838,9 +837,6 @@
 			var official = dexes.filter(function (summary) { return summary.official; });
 			var slots = dexes.filter(function (summary) { return !summary.official && toID(summary.owner) === userid; });
 			var shared = dexes.filter(function (summary) { return !summary.official && toID(summary.owner) !== userid; });
-			var all = slots.concat(shared, official);
-			var folders = all.map(function (summary) { return summary.id; });
-			if (folders.indexOf(this.curFolder) < 0) this.curFolder = folders[0] || '';
 			this.folderLists = { slots: slots, shared: shared, official: official };
 			this.updateFolderList();
 			var storageKey = JSON.stringify([userid, slots.map(function (summary) { return summary.hash; })]);
@@ -848,16 +844,8 @@
 				this.dexStorageKey = storageKey;
 				this.loadDexStorage();
 			}
-			var summary = all[folders.indexOf(this.curFolder)];
-			var key = JSON.stringify([userid, summary]);
-			this.dexOptions = this.dexOptionsHTML(slots, shared, official);
-			this.$('select[name=dexpicker]').html(this.dexOptions);
-			if (key === this.teamListKey) return this.settleDexSave();
-			this.teamListKey = key;
-			this.updateTeamList(summary);
-		},
-		dexPickerHTML: function (heading) {
-			return '<div class="dexpicker">' + heading + '<select name="dexpicker" class="dexsearch">' + this.dexOptions + '</select></div>';
+			if (!this.$('.dexresults').length) this.$('.teampane').html(this.dexSearchHTML());
+			this.updateDexSearch();
 		},
 		updateFolderList: function () {
 			var slots = this.folderLists.slots;
@@ -875,36 +863,14 @@
 			buf += '<div class="folderlistafter"></div></div>';
 			this.$('.folderpane').html(buf);
 		},
-		dexOptionsHTML: function (slots, shared, official) {
-			var self = this;
-			var options = function (label, list, extra) {
-				if (!list.length && !extra) return '';
-				return '<optgroup label="' + label + '">' + list.map(function (summary) {
-					return '<option value="' + BattleLog.escapeHTML(summary.id) + '"' + (self.curFolder === summary.id ? ' selected' : '') + '>' + BattleLog.escapeHTML(summary.name) + '</option>';
-				}).join('') + (extra || '') + '</optgroup>';
-			};
-			return (this.curFolder ? '' : '<option value="" selected disabled>(choose a dex)</option>') + options("Dexes", slots, '<option value="+">(new dex)</option>') +
-				options("Shared with you", shared) + options("Official", official);
-		},
 		folderHTML: function (summary) {
-			var cur = this.curFolder === summary.id;
-			return '<div class="folder' + (cur ? ' cur"><div class="folderhack3"><div class="folderhack1"></div><div class="folderhack2"></div>' : '">') +
-				'<div class="selectFolder" data-value="' + BattleLog.escapeHTML(summary.id) + '"><i class="fa ' + (cur ? 'fa-folder-open' : 'fa-folder') + '"></i>' +
-				BattleLog.escapeHTML(summary.name) + '</div></div>' + (cur ? '</div>' : '');
+			return '<div class="folder"><div class="selectFolder" data-value="' + BattleLog.escapeHTML(summary.id) + '"><i class="fa fa-folder"></i>' +
+				BattleLog.escapeHTML(summary.name) + '</div></div>';
 		},
 		updateTeamList: function (summary) {
-			var editable = !!summary && DexViews.ui.canEdit(summary);
-			var sameDex = summary && this.curSummary && this.curSummary.id === summary.id && this.dexEditable === editable && this.$('.dexheading').length;
+			var sameDex = this.curSummary && this.curSummary.id === summary.id && this.$('.dexheading').length;
 			this.curSummary = summary;
 			if (!sameDex) this.resetDexDraft();
-			if (!summary) {
-				this.$el.removeClass('dexsubpage');
-				if (this.settingsPopup) this.settingsPopup.dismiss();
-				var buf = this.dexPickerHTML('<h2><i class="fa fa-folder-open-o"></i> Dexes' + PICKER_CARET + '</h2>');
-				buf += '<ul class="teamlist"><li><p><em>' + (this.curFolder ? 'Loading...' : app.user.get('named') ? 'you don\'t have any dexes lol' : 'log in to make dexes') + '</em></p></li></ul>';
-				this.$('.teampane').html(buf);
-				return;
-			}
 			if (this.settingsPopup) {
 				if (sameDex) this.settingsPopup.sync();
 				else this.settingsPopup.dismiss();
@@ -917,7 +883,7 @@
 			}
 			this.saveState = '';
 			var buf = '<button class="button dexmenu" name="openDexSettings" title="Dex settings"><i class="fa fa-ellipsis-h"></i></button>';
-			this.showDex(summary, editable, buf + this.dexPickerHTML('<h2 class="dexheading">' + this.dexHeadingHTML() + '</h2>'));
+			this.showDex(summary, true, buf + '<h2 class="dexheading">' + this.dexHeadingHTML() + '</h2>');
 		},
 		showDex: function (summary, editable, buf) {
 			this.$el.removeClass('dexsubpage');
@@ -1264,7 +1230,7 @@
 			var dex = this.dexView.dex;
 			var names = dex.types.names().filter(function (name) { return dex.types.get(name).exists !== false; });
 			var editable = this.dexEditable;
-			var buf = '<div class="teamwrapper">' + (this.type === 'dexbuilder' ? '<div class="pad"><button name="closeDexTab" class="button"><i class="fa fa-chevron-left"></i> Dex</button></div>' : '') +
+			var buf = '<div class="teamwrapper">' + (this.dexEditable ? '<div class="pad"><button name="closeDexTab" class="button"><i class="fa fa-chevron-left"></i> Dex</button></div>' : '') +
 				'<div class="teamchartbox individual"><ol class="teamchart"><li>';
 			if (editable) {
 				buf += '<div class="setmenu">' + this.dexSaveHTML('dexsave') +
@@ -1504,7 +1470,7 @@
 			return (view || this.dexView).gen;
 		},
 		dexScopeHTML: function (kind) {
-			if (!SOURCED[kind] || this.type === 'dexview') return '';
+			if (!SOURCED[kind] || !this.dexEditable) return '';
 			return ['in', 'out'].map(function (scope) {
 				return '<li><button class="button' + (scope === this.dexScope ? ' cur' : '') + '" name="setDexScope" value="' + scope + '">' + (scope === 'in' ? "This dex" : "Other dexes") + '</button></li>';
 			}, this).join('');
@@ -1688,7 +1654,6 @@
 				callback: function (name) {
 					name = $.trim(name);
 					if (!name) return;
-					app.joinRoom('dexbuilder', window.DexBuilderRoom);
 					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: summary.id }));
 				}
 			});
@@ -1701,8 +1666,8 @@
 			var state = this.saveState === 'saving' ? '<i class="fa fa-refresh"></i> Saving...' :
 				this.saveState === 'failed' ? '<i class="fa fa-exclamation-triangle"></i> Not saved' :
 				this.saveState === 'saved' ? '<i class="fa fa-check"></i> Saved' : '';
-			return (summary.official ? OFFICIAL_BADGE : '') + '<i class="fa fa-folder-open"></i> ' + BattleLog.escapeHTML(summary.name) +
-				PICKER_CARET + (state ? ' <small class="dexsavestate">' + state + '</small>' : '');
+			return '<i class="fa fa-folder-open"></i> ' + BattleLog.escapeHTML(summary.name) +
+				(state ? ' <small class="dexsavestate">' + state + '</small>' : '');
 		},
 		setSaveState: function (state) {
 			this.saveState = state;
@@ -1712,18 +1677,9 @@
 			var value = e.currentTarget.dataset.value || e.currentTarget.value;
 			if (value === '+') {
 				this.newDex(e.currentTarget);
-				this.$('select[name=dexpicker]').val(this.curFolder);
 				return;
 			}
-			this.$('select[name=dexpicker]').val(this.curFolder);
-			this.openDexFolder(value, e.currentTarget);
-		},
-		openDexFolder: function (dexid, sourceEl) {
-			if (dexid === this.curFolder) return;
-			this.leaveDex(sourceEl, function () {
-				this.curFolder = dexid;
-				this.update();
-			});
+			DexViews.ui.openDexPage(app, value);
 		},
 		leaveDex: function (sourceEl, callback) {
 			if (!this.dexDraft && this.dexSaving && !this.dexSavingDone) {
@@ -1918,7 +1874,7 @@
 				});
 			}
 			if (data.skipped) answers.skipped = (answers.skipped || []).concat(data.skipped);
-			if (sent.edit['delete'] && !data.error) this.curFolder = '';
+			if (sent.edit['delete'] && !data.error) this.dexDeleted = true;
 			if (data.formatid) {
 				delete DexViews.formatDetails[data.formatid];
 				this.dexFormat = data.formatid;
@@ -1968,14 +1924,16 @@
 		}
 	});
 
+	_.extend(window.DexBuilderRoom.prototype, DexViews.ui.dexSearchPane);
+
 	window.DexViewRoom = window.DexBuilderRoom.extend({
 		type: 'dexview',
 		title: 'Dex',
-		isSideRoom: true,
 		minWidth: 320,
-		maxWidth: 1024,
+		minMainWidth: 659,
+		maxWidth: 659,
 		initialize: function () {
-			this.$el.addClass('ps-room-light').addClass('scrollable').addClass('dexviewroom');
+			this.$el.addClass('ps-room-light').addClass('scrollable').addClass('dexroom');
 			this.$el.html('<div class="teampane"><p><em>Loading...</em></p></div>');
 			this.$('.teampane').on('scroll', this.updateDexScroll.bind(this));
 			this.update();
@@ -1997,38 +1955,52 @@
 			return summary || null;
 		},
 		update: function () {
+			if (this.dexDeleted) {
+				if (this.settingsPopup) this.settingsPopup.dismiss();
+				app.removeRoom(this.id);
+				if (app.rooms.dexbuilder) app.focusRoom('dexbuilder');
+				return;
+			}
 			var summary = this.viewedSummary();
 			if (!summary) return;
-			if (this.title !== summary.name) {
+			var editable = DexViews.ui.canEdit(summary);
+			if (this.title !== summary.name || this.dexEditable !== editable) {
 				this.title = summary.name;
+				this.dexEditable = editable;
+				this.$el.toggleClass('dexviewroom', !editable);
 				app.topbar.updateTabbar();
 			}
-			if (this.dexid !== summary.id) return this.showDex(summary, false, '');
+			if (editable) {
+				var key = JSON.stringify([app.user.get('userid'), summary]);
+				if (key === this.teamListKey) return this.settleDexSave();
+				this.teamListKey = key;
+				return this.updateTeamList(summary);
+			}
+			this.teamListKey = '';
+			if (this.dexid !== summary.id || this.curSummary) {
+				this.curSummary = null;
+				return this.showDex(summary, false, '');
+			}
 			if (this.dexKey(summary) !== this.dexKey(this.dexSummary)) return this.loadDex(summary);
 			this.$('.dexheader').html(this.dexHeaderHTML(summary));
 		},
 		dexHeaderHTML: function (summary) {
-			var buf = '<h2>' + (summary.official ? OFFICIAL_BADGE : '') + BattleLog.escapeHTML(summary.name) + '</h2>';
+			var buf = '<h2>' + BattleLog.escapeHTML(summary.name) + '</h2>';
 			if (summary.description) buf += '<p>' + BattleLog.escapeHTML(summary.description).replace(/\n/g, '<br />') + '</p>';
 			if (!summary.owner) return buf + '<p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button></p>';
 			buf += '<p><strong>Made by:</strong> ' + BattleLog.escapeHTML(summary.owner);
 			if (summary.editors && summary.editors.length) buf += '<br /><strong>Edited by:</strong> ' + BattleLog.escapeHTML(summary.editors.join(', '));
 			buf += '<br /><strong>World:</strong> ' + BattleLog.escapeHTML(summary.base) + ' (Gen ' + DexViews.genOf(summary.mod) + ')';
-			return buf + '</p><p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' +
-				(DexViews.ui.canEdit(summary) ? ' <button class="button" name="editViewedDex"><i class="fa fa-pencil"></i> Edit</button>' : '') + '</p>';
+			return buf + '</p><p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button></p>';
 		},
 		dexTabsHTML: function (summary) {
+			if (this.dexEditable) return window.DexBuilderRoom.prototype.dexTabsHTML.call(this, summary);
 			return '<div class="dexheader">' + this.dexHeaderHTML(summary) + '</div><ul class="dexformattabs">' + this.dexTabs(summary).map(function (tab) {
 				return '<li><button class="button" name="showDexTab" value="' + tab[0] + '">' + tab[2] + '</button></li>';
 			}).join('') + '</ul>';
 		},
 		showDexTab: function (tab) {
-			window.DexBuilderRoom.prototype.showDexTab.call(this, tab === '' || tab === null || tab === undefined ? '0' : tab);
-		},
-		editViewedDex: function () {
-			var dexid = this.dexid;
-			app.joinRoom('dexbuilder', window.DexBuilderRoom);
-			app.rooms.dexbuilder.openDexFolder(dexid);
+			window.DexBuilderRoom.prototype.showDexTab.call(this, this.dexEditable || tab !== '' && tab !== null && tab !== undefined ? tab : '0');
 		}
 	});
 

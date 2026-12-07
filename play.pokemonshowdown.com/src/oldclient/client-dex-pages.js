@@ -453,7 +453,7 @@
 			this.dexEffect = null;
 			this.dexPicker = null;
 			this.dexListSearch = null;
-			this.$('.dexsearchpage, .dexpage').hide();
+			this.$('.dexpage').hide();
 			this.$('.dexmonpage').show();
 			this.dexScroller().scrollTop(0);
 
@@ -903,7 +903,7 @@
 			this.dexEffect = null;
 			this.dexEditField = null;
 			this.dexPicker = null;
-			this.$('.dexsearchpage, .dexpage').hide();
+			this.$('.dexpage').hide();
 			this.$('.dexmonpage').show();
 			this.dexScroller().scrollTop(0);
 
