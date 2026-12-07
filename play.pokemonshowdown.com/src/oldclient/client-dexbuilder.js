@@ -219,7 +219,8 @@
 			var locked = this.isOwner() ? '' : ' disabled';
 			var buf = '<form class="dexsettings">';
 			buf += '<p><label class="label">Name:<br /><input type="text" class="textbox" name="name" value="' + BattleLog.escapeHTML(summary.name) + '" size="24" maxlength="40"' + locked + ' /></label></p>';
-			buf += '<p><label class="checkbox"><input type="checkbox" name="private"' + (summary.visibility === 'private' ? ' checked' : '') + locked + ' /> Private (unlisted)</label></p>';
+			buf += '<p><label class="checkbox"><input type="checkbox" name="private"' + (summary.visibility === 'private' ? ' checked' : '') + locked + ' /> Private (only people with the link)</label></p>';
+			buf += '<p class="dexlink">' + this.linkHTML() + '</p>';
 			buf += '<p><span class="label">World:</span><span class="dexworld">' + this.worldHTML() + '</span></p>';
 			buf += '<p><span class="label">Editors:</span><span class="dexeditors">' + this.editorsHTML() + '</span></p>';
 			buf += '<p><label class="label">Description:<br /><textarea class="textbox" name="description" rows="4" maxlength="512">' +
@@ -240,6 +241,11 @@
 		isOwner: function () {
 			return toID(this.room.curSummary.owner) === app.user.get('userid');
 		},
+		linkHTML: function () {
+			var summary = this.room.curSummary;
+			if (summary.visibility !== 'private' || !summary.password) return '';
+			return '<input type="text" class="textbox" readonly size="36" value="https://' + Config.routes.client + '/dex-' + summary.id + '-' + summary.password + 'pw" />';
+		},
 		sync: function () {
 			var summary = this.room.curSummary;
 			var $form = this.$('form.dexsettings');
@@ -247,6 +253,7 @@
 			if (!$name.is(':focus')) $name.val(summary.name);
 			$form.find('.dexworld').html(this.worldHTML());
 			$form.find('input[name=private]').prop('checked', summary.visibility === 'private');
+			$form.find('.dexlink').html(this.linkHTML());
 			var $description = $form.find('textarea[name=description]');
 			if (!$description.is(':focus') && !this.descriptionTimer) $description.val(summary.description || '');
 			this.$('.dexeditors').html(this.editorsHTML());
@@ -1738,7 +1745,7 @@
 			}
 			app.addPopup(DexNamePopup, {
 				fields: '<p><label class="label">World:<br /><select name="base" class="button dexsearch">' + baseOptions(null) + '</select></label></p>' +
-					'<p><label class="label"><input type="checkbox" name="unlisted" /> Private (unlisted)</label></p>',
+					'<p><label class="label"><input type="checkbox" name="unlisted" /> Private (only people with the link)</label></p>',
 				sourceEl: sourceEl,
 				callback: function (name, data) {
 					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: data.base, visibility: data.unlisted ? 'private' : 'public' }));
@@ -1975,12 +1982,12 @@
 		},
 		viewedSummary: function () {
 			var self = this;
-			var dexid = this.id.slice(4);
+			var dexid = this.id.slice(4).replace(/-\w+pw$/, '');
 			var summary = DexViews.list.filter(function (dex) { return dex.id === dexid; })[0];
 			if (summary && !DexViews.known[dexid]) return summary;
 			if (!DexViews.list.length || this.viewQuerying) return summary || null;
 			this.viewQuerying = true;
-			DexViews.query(dexid).then(function (data) {
+			DexViews.query(this.id.slice(4)).then(function (data) {
 				DexViews.know(data);
 			}, function () {
 				if (summary) return;
