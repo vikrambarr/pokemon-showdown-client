@@ -1087,13 +1087,15 @@
 	};
 
 	function dexLink(summary) {
-		return 'dex-' + (/^d\d+$/.test(summary.id) ? toID(summary.name) + '-' + summary.id.slice(1) : summary.id) +
+		return 'dex-' + toID(summary.name) + (summary.official ? '' : '-' + summary.id.slice(1)) +
 			(summary.visibility === 'private' && summary.password ? '-' + summary.password + 'pw' : '');
 	}
 
 	function dexidOf(target) {
 		var match = /(?:^|-)(\d+)(?:-\w+pw)?$/.exec(target);
-		return match ? 'd' + match[1] : target.replace(/-\w+pw$/, '');
+		if (match) return 'd' + match[1];
+		var official = DexViews.list.filter(function (summary) { return summary.official && toID(summary.name) === toID(target); })[0];
+		return official ? official.id : target.replace(/-\w+pw$/, '');
 	}
 
 	function dexRoom(dexid) {
