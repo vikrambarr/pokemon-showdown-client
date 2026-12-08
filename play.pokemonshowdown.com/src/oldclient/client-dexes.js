@@ -388,7 +388,7 @@
 			var editing = dexRooms().filter(function (room) { return room.dexInFlight; })[0];
 			if (editing && editing.answerDexEdit(data)) return;
 			showSaveProblems(data.error ? [data.error] : [], data.stale);
-			var room = app.rooms['dex-' + data.id];
+			var room = dexRoom(data.id);
 			if (room && room.saveState === 'saving') room.setSaveState(data.error ? 'failed' : 'saved');
 			if (data.formatid) {
 				delete DexViews.formatDetails[data.formatid];
@@ -1011,7 +1011,7 @@
 	function dexButton(summary) {
 		var details = '[Gen ' + DexViews.genOf(summary.mod) + '] ' + summary.species + ' Pok&eacute;mon';
 		if (summary.formats.length) details += ', ' + summary.formats.length + (summary.formats.length === 1 ? ' format' : ' formats');
-		return '<div><a href="' + app.root + 'dex-' + BattleLog.escapeHTML(summary.id) + '" class="blocklink" data-dex="' + BattleLog.escapeHTML(summary.id) + '">' +
+		return '<div><a href="' + app.root + dexLink(summary) + '" class="blocklink" data-dex="' + BattleLog.escapeHTML(summary.id) + '">' +
 			'<small>' + details + '<br /></small>' +
 			'<strong>' + BattleLog.escapeHTML(summary.name) + '</strong> by <strong>' + BattleLog.escapeHTML(summary.owner) + '</strong></a></div>';
 	}
@@ -1086,8 +1086,26 @@
 		return updateChallenges.apply(this, arguments);
 	};
 
-	function openDexPage(app, dexid) {
-		app.joinRoom('dex-' + dexid, window.DexViewRoom);
+	function dexLink(summary) {
+		return 'dex-' + (/^d\d+$/.test(summary.id) ? toID(summary.name) + '-' + summary.id.slice(1) : summary.id) +
+			(summary.visibility === 'private' && summary.password ? '-' + summary.password + 'pw' : '');
+	}
+
+	function dexidOf(target) {
+		var match = /(?:^|-)(\d+)(?:-\w+pw)?$/.exec(target);
+		return match ? 'd' + match[1] : target.replace(/-\w+pw$/, '');
+	}
+
+	function dexRoom(dexid) {
+		return dexRooms().filter(function (room) { return room.type === 'dexview' && dexidOf(room.id.slice(4)) === dexid; })[0];
+	}
+
+	function openDexPage(app, target) {
+		var dexid = dexidOf(target);
+		var room = dexRoom(dexid);
+		if (room) return app.focusRoom(room.id);
+		var summary = DexViews.known[dexid] || DexViews.list.filter(function (other) { return other.id === dexid; })[0];
+		app.joinRoom(summary ? dexLink(summary) : 'dex-' + target, window.DexViewRoom);
 	}
 
 	function dexRooms() {
@@ -1147,7 +1165,7 @@
 		request: request, compareFormats: compareFormats, openDexPage: openDexPage, DexConfirmPopup: DexConfirmPopup,
 		dexSearchPane: dexSearchPane, canEdit: canEdit, viewSearch: viewSearch, panelSearch: panelSearch, rowClasses: rowClasses, selectable: selectable,
 		EFFECT_KINDS: EFFECT_KINDS, ENTRY_TABLES: ENTRY_TABLES, GETTERS: GETTERS, dexEntryResults: dexEntryResults, chartHTML: chartHTML, chartRowHTML: chartRowHTML, sentenceRowHTML: sentenceRowHTML,
-		dropEmptyHeaders: dropEmptyHeaders, shownInDex: shownInDex, learnRows: learnRows, showSaveProblems: showSaveProblems, listDexes: listDexes, setTierStyle: setTierStyle, searchView: searchView, tierHeader: tierHeader, changedValue: changedValue
+		dropEmptyHeaders: dropEmptyHeaders, shownInDex: shownInDex, learnRows: learnRows, showSaveProblems: showSaveProblems, listDexes: listDexes, dexLink: dexLink, dexidOf: dexidOf, dexRoom: dexRoom, setTierStyle: setTierStyle, searchView: searchView, tierHeader: tierHeader, changedValue: changedValue
 	};
 
 })(window.jQuery);

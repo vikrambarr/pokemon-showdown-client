@@ -241,7 +241,7 @@
 		linkHTML: function () {
 			var summary = this.room.curSummary;
 			if (summary.visibility !== 'private' || !summary.password) return '';
-			return '<input type="text" class="textbox" readonly size="36" value="https://' + Config.routes.client + '/dex-' + summary.id + '-' + summary.password + 'pw" />';
+			return '<input type="text" class="textbox" readonly size="36" value="https://' + Config.routes.client + '/' + DexViews.ui.dexLink(summary) + '" />';
 		},
 		sync: function () {
 			var summary = this.room.curSummary;
@@ -1516,7 +1516,7 @@
 			var table = DexViews.ui.ENTRY_TABLES[kind];
 			var source = this.dexSource || this.worldSource(table, toID(name));
 			DexViews.ui.openDexPage(app, source);
-			var room = app.rooms['dex-' + source];
+			var room = DexViews.ui.dexRoom(source);
 			var tries = 0;
 			var open = function () {
 				if (room && room.dexView) return kind === 'pokemon' ? room.openDexFamily(name) : room.openDexEffect(table, toID(name));
@@ -1935,7 +1935,7 @@
 		},
 		viewedSummary: function () {
 			var self = this;
-			var dexid = this.id.slice(4).replace(/-\w+pw$/, '');
+			var dexid = DexViews.ui.dexidOf(this.id.slice(4));
 			var summary = DexViews.list.filter(function (dex) { return dex.id === dexid; })[0];
 			if (summary && !DexViews.known[dexid]) return summary;
 			if (!DexViews.list.length || this.viewQuerying) return summary || null;
@@ -1958,6 +1958,8 @@
 			}
 			var summary = this.viewedSummary();
 			if (!summary) return;
+			var link = DexViews.ui.dexLink(summary);
+			if (this.id !== link) app.renameRoom(this.id, link, summary.name);
 			var editable = DexViews.ui.canEdit(summary);
 			if (this.title !== summary.name || this.dexEditable !== editable) {
 				this.title = summary.name;
