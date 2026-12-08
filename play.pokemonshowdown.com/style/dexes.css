@@ -39,8 +39,8 @@
 	--dexsoftborder: #777777;
 	--dexcurborder: #BBBBBB;
 	--dexchip: rgba(255, 255, 255, 0.12);
-	--dextint: 25%, 20%;
-	--dexmark: 35%, 32%;
+	--dextint: 50%, 20%;
+	--dexmark: 70%, 36%;
 	--dexmarktext: #FFFFFF;
 	--dexedited: #5A4A16;
 }
