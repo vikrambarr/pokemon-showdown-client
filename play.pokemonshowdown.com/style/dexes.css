@@ -322,6 +322,308 @@
 	color: var(--dexmuted);
 	font-size: 8pt;
 }
+.dexsettings textarea {
+	width: 100%;
+	box-sizing: border-box;
+	min-height: 4em;
+	resize: vertical;
+	field-sizing: fixed;
+}
+.dexsavestate {
+	font-size: 9pt;
+	font-weight: normal;
+	color: var(--dexmuted);
+}
+.dexcreate select {
+	width: 100%;
+}
+.dextypechart {
+	position: relative;
+	overflow: hidden;
+	width: 629px;
+	height: 629px;
+	padding: 0;
+}
+.dextypespage .dexsubbar {
+	display: none;
+}
+.dextabempty > .teamwrapper {
+	margin: -5px 0 -5px -8px;
+}
+.dexviewroom .dextabempty .teamchartbox {
+	position: static;
+	border-top: 0;
+}
+.dextypechart td {
+	padding: 0;
+	width: 24px;
+	height: 24px;
+	text-align: center;
+	font-weight: bold;
+}
+.dextypechart th img {
+	display: block;
+}
+.dextypechart tr.dextypeheads th {
+	border-top-width: 1px;
+	text-align: center;
+}
+.dextypechart tr.dextypeheads th img {
+	display: inline-block;
+	vertical-align: middle;
+	margin: 9px -9px;
+	transform: rotate(-90deg);
+}
+.dextypechart table {
+	position: absolute;
+	top: 0;
+	left: 0;
+	transform-origin: 0 0;
+	border: none;
+	border-collapse: separate;
+	border-spacing: 0;
+}
+.dextypechart td,
+.dextypechart th {
+	border-width: 0 1px 1px 0;
+}
+.dextypechart th {
+	background: none;
+}
+.dextypechart th.dextypelabel {
+	border-left-width: 1px;
+}
+.dextypechart th.dextypebare {
+	border: none;
+	padding: 0 2px;
+	text-align: center;
+}
+.dextypechart tr.dextypexrow th {
+	height: 20px;
+}
+.dextypechart th.dextypexcol {
+	width: 20px;
+	padding: 0;
+}
+.dextypex {
+	border: none;
+	background: none;
+	padding: 0 4px;
+	font-size: 14px;
+	color: var(--dexmuted);
+	cursor: pointer;
+}
+.dextypex:hover {
+	color: #CC3333;
+}
+.dextypeplus:hover {
+	color: var(--dexgoodtext);
+}
+.dextypechart td.immune {
+	background: #555555;
+	color: #FFFFFF;
+}
+.dark .dextypechart td.immune {
+	background: #111111;
+	color: #DDDDDD;
+}
+.dextypeedit td,
+.dextypeedit th[data-type] {
+	cursor: pointer;
+}
+.dextypeedit td:hover,
+.dextypeedit th[data-type]:hover {
+	box-shadow: inset 0 0 0 2px #6688AA;
+}
+.dexfamily .teamchart {
+	margin-top: -2px;
+}
+.dexfamily li.dexaddrow {
+	padding: 5px 0 6px;
+}
+.dexsentence.dexhued {
+	background-color: hsl(var(--hue), var(--dextint));
+}
+.dexfamilyhead h3 {
+	margin: 10px 0 0 2px;
+	font-size: 12pt;
+}
+.dexformestrip {
+	margin: 0 0 6px 2px;
+}
+.dexformestrip label {
+	display: block;
+	margin-bottom: 2px;
+	font-size: 9pt;
+	font-weight: bold;
+}
+.dexformestrip .button {
+	margin: 0 3px 3px 0;
+	padding: 0 6px 0 0;
+}
+.dexformestrip .picon {
+	display: inline-block;
+	vertical-align: middle;
+}
+.dexmoveicons {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
+.dexmoveicons > img,
+.dexmoveicons > span > img,
+.dexmoveicons .dextypeslot > img {
+	zoom: 2;
+	image-rendering: pixelated;
+}
+.dexmoveicons > img[src*="/categories/"],
+.dexmoveicons > span > img[src*="/categories/"],
+.dexmoveicons .dextypeslot > img[src*="/categories/"] {
+	zoom: 1;
+	width: 64px;
+	height: 32px;
+	object-fit: cover;
+}
+.dexcodetab .teamchartbox .setchart,
+.dexcodetab .teamchartbox .setchart-nickname {
+	display: none;
+}
+.dexcodetab .dexstatresults {
+	top: 69px;
+}
+.dexcode > .pad {
+	padding: 0 0 8px 7px;
+}
+.dexcodebox.setchart {
+	width: 617px;
+	height: auto;
+	padding: 6px;
+}
+.dexcode > .pad > .dexcodebox:first-child {
+	margin-top: 0;
+}
+.dexcode pre {
+	margin: 0;
+	padding: 6px 8px;
+	font-size: 8pt;
+	tab-size: 4;
+	white-space: pre-wrap;
+	border: 1px solid var(--dexline);
+	border-radius: 4px;
+	background: var(--dexfield);
+}
+.dexcodeline {
+	display: block;
+	text-indent: -4ch;
+}
+.dexcodebox p {
+	margin: 4px 0 0 0;
+}
+.dexcodebox .dexconditionhead {
+	margin: 0 0 6px 2px;
+	line-height: 22px;
+}
+.dexconditionhead .button {
+	float: right;
+}
+.dexspritebox {
+	display: flex;
+	justify-content: space-around;
+	padding: 4px 0;
+}
+.dexspritecell {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	width: 118px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+.dexspriteimg {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 100px;
+}
+.dexspriteimg img {
+	max-width: 100px;
+	max-height: 100px;
+	width: auto;
+	height: auto;
+}
+.dexspritecell small {
+	font-weight: bold;
+	color: var(--dexlabel);
+}
+.dexcodex,
+.dexcodeplus {
+	padding: 0 2px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	opacity: 0.5;
+	cursor: pointer;
+}
+.dexcodex:hover,
+.dexcodeplus:hover,
+.dexmonchart .dexchipx:hover {
+	opacity: 1;
+}
+.dexmonchart .setcol-moves .setcell + .setcell label {
+	margin-top: 2px;
+}
+.dexmonchart .setcol-moves .setcell.dexevocell label {
+	margin-top: 1px;
+}
+.dexmonchart .setcol-moves .dexevocell + .setcell.setcell-learnset label {
+	margin-top: 3px;
+}
+.dexmonchart button.learnsetcount {
+	width: 132px;
+	text-align: left;
+}
+.dexmoveattributes .dexattrlines {
+	display: block;
+	height: 100%;
+	text-align: left;
+}
+.dexattrline {
+	display: block;
+	padding: 1px 2px 2px;
+	border-radius: 3px;
+}
+.dexattrline:hover {
+	background: var(--dexchip);
+}
+.dexattrname,
+.dexattrvalue {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dexattrname {
+	font-size: 7pt;
+	line-height: 11px;
+	color: var(--dexmuted);
+}
+.dexattrvalue {
+	font-size: 9pt;
+	line-height: 15px;
+}
+.dexattrmore {
+	display: block;
+	padding: 2px;
+	font-size: 8pt;
+	color: #888888;
+}
 .dexpicklist {
 	max-height: 360px;
 	overflow-y: auto;
