@@ -817,7 +817,7 @@
 			this.update();
 		},
 		focus: function (e) {
-			if (!e) app.send('/crq dexes');
+			if (!e && DexViews.listening) app.send('/crq dexes');
 		},
 		loadDexStorage: function () {
 			var room = this;

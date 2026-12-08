@@ -333,6 +333,7 @@
 	});
 
 	$(function () {
+		DexViews.listening = true;
 		app.on('response:dexes', function (list) {
 			if (!list) return;
 			var previous = {};
