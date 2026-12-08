@@ -1263,6 +1263,7 @@
 	min-height: 30px;
 }
 [data-panel=flags] .movedesccol {
+	display: block;
 	float: none;
 	overflow: hidden;
 	width: auto;

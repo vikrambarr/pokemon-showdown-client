@@ -148,9 +148,11 @@
 				hash: layer.hash, dexid: layer.dexid, name: layer.name, mod: layer.mod, gen: gen,
 				modid: 'gen' + gen + 'dex' + layer.hash, species: {},
 				Pokedex: {}, Learnsets: {}, FormatsData: {}, Moves: {}, Abilities: {}, Items: {}, TypeChart: {},
-				sprites: {}, itemSprites: {}, typeSprites: {}, images: {}, origins: {}
+				sprites: {}, itemSprites: {}, typeSprites: {}, images: {}, origins: {}, evolutions: {}
 			};
 			for (var i = parents.length - 1; i >= 0; i--) merge(view, parents[i], true);
+			for (var k = parents.length - 1; k >= 0; k--) $.extend(view.evolutions, parents[k].evolutions);
+			$.extend(view.evolutions, layer.evolutions);
 			for (var j = parents.length - 1; j >= 0; j--) $.extend(view.origins, parents[j].origins);
 			for (var id in layer.Pokedex) {
 				var standard = window.BattlePokedex && BattlePokedex[id] && BattlePokedex[id].exists !== false && !DexViews.custom.Pokedex[id];
@@ -194,7 +196,8 @@
 			}
 			var draft = $.extend({}, view, {
 				draftOf: view, modid: view.modid + 'draft' + (++drafts), Pokedex: $.extend({}, view.Pokedex), Learnsets: $.extend({}, view.Learnsets),
-				Moves: $.extend({}, view.Moves), Abilities: $.extend({}, view.Abilities), Items: $.extend({}, view.Items), TypeChart: $.extend({}, view.TypeChart)
+				Moves: $.extend({}, view.Moves), Abilities: $.extend({}, view.Abilities), Items: $.extend({}, view.Items), TypeChart: $.extend({}, view.TypeChart),
+				evolutions: $.extend({}, view.evolutions)
 			});
 			$.each(effects || {}, function (table, entries) {
 				if (!draft[table]) return;
@@ -215,7 +218,10 @@
 				delete fields.learnset;
 				delete fields.name;
 				if ('requiredItem' in fields) fields.requiredItems = fields.requiredItem ? [fields.requiredItem] : null;
-				if (!$.isEmptyObject(fields)) draft.Pokedex[id] = $.extend({}, view.Pokedex[id] || view.dex.species.get(id), fields);
+				if (!$.isEmptyObject(fields)) {
+					draft.Pokedex[id] = $.extend({}, view.Pokedex[id] || view.dex.species.get(id), view.evolutions[id], fields);
+					delete draft.evolutions[id];
+				}
 				if (!learnset) continue;
 				var moves = $.extend({}, DexViews.learnsetOf(view, id));
 				for (var moveid in learnset) {
@@ -250,9 +256,10 @@
 			dex.species.get = function (name) {
 				var id = toID(name);
 				var data = view.Pokedex[id];
-				if (!data) return getSpecies(name);
+				var links = view.evolutions[id];
+				if (!data && !links) return getSpecies(name);
 				if (!dex.cache.Species.hasOwnProperty(id)) {
-					data = $.extend({}, data, { id: id });
+					data = $.extend({}, data || getSpecies(name), links, { id: id });
 					data.tier = tierData(view, data).tier || data.tier || 'Illegal';
 					data.nfe = !!(data.evos && data.evos.some(function (evo) { return view.species[toID(evo)]; }));
 					dex.cache.Species[id] = new window.Species(id, data.name, data);
