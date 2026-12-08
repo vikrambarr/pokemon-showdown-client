@@ -1069,6 +1069,9 @@
 		initialize: function () {
 			menuInitialize.apply(this, arguments);
 			this.$('button[name=joinRoom][value=teambuilder]').parent().after('<p><button class="button mainmenu2" name="openDexBuilder">Dexbuilder</button></p>');
+			this.$('.mainmenu .menugroup .button').each(function (i) {
+				this.className = this.className.replace(/mainmenu\d+/, 'mainmenu' + (i + 1));
+			});
 		},
 		openDexBuilder: function () {
 			app.joinRoom('dexbuilder', window.DexBuilderRoom);

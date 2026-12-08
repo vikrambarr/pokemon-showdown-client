@@ -12,25 +12,27 @@
 		if (!check()) document.addEventListener('load', check, true);
 	}
 
-	function hues(start, step, saturation) {
+	var MENU_BUTTONS = 9;
+
+	function hues(top, bottom, saturation) {
 		var buf = [];
-		for (var i = 0; i < 6; i++) buf.push((start + step * i) + ',' + saturation + '%');
+		for (var i = 0; i < MENU_BUTTONS; i++) buf.push((top + (bottom - top) * i / (MENU_BUTTONS - 1)) + ',' + saturation + '%');
 		return buf;
 	}
 
 	var BACKGROUNDS = {
-		charizards: { name: "Park", row: 0, hues: hues(250, 10, 40) },
+		charizards: { name: "Park", row: 0, hues: hues(250, 300, 40) },
 		horizon: {
-			name: "Luterra", row: 1, hues: hues(290, 10, 30),
+			name: "Luterra", row: 1, hues: hues(290, 340, 30),
 			attrib: '<a href="https://www.fusiondex.org/artists/_sadfroggy/" target="_blank" class="subtle">"Luterra" <small>background by Sadfrog! (_sadfroggy on Discord)</small></a>'
 		},
 		waterfall: {
 			name: "POA", row: 2, hues: hues(0, 0, 0),
 			attrib: '<a href="https://www.instagram.com/idol_is_propaganda" target="_blank" class="subtle">"POA Mons" <small>background by Ruoska! (ru_was_here on Discord)</small></a>'
 		},
-		ocean: { name: "Reshiram", row: 3, hues: hues(200, 10, 35) },
+		ocean: { name: "Reshiram", row: 3, hues: hues(200, 250, 35) },
 		shaymin: {
-			name: "Season's Symphony", row: 4, hues: hues(0, 5, 80),
+			name: "Season's Symphony", row: 4, hues: hues(0, 25, 80),
 			attrib: '<a href="https://www.fusiondex.org/artists/.nottomention/" target="_blank" class="subtle">"Season\'s Symphony" <small>background by NotToMention! (.nottomention on Discord)</small></a>'
 		}
 	};
@@ -62,6 +64,8 @@
 			if (Storage.prefs('bwgfx') === undefined) Storage.prefs('bwgfx', true);
 			if (Storage.prefs('theme') === undefined) Storage.prefs('theme', 'dark');
 		});
+
+		Storage.bg.MENU_BUTTONS = MENU_BUTTONS;
 
 		function credit(savedHues) {
 			var match = /client-bg-(\w+)\.jpg/.exec(document.body.style.background);

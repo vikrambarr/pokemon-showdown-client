@@ -135,6 +135,7 @@
 			var buf = '<ul>' + (
 				this.renderRoomTab(app.rooms['']) +
 				this.renderRoomTab(app.rooms['teambuilder']) +
+				this.renderRoomTab(app.rooms['dexbuilder']) +
 				this.renderRoomTab(app.rooms['ladder']) +
 				this.renderRoomTab(app.rooms['resources'])
 			) + '</ul>';
@@ -831,7 +832,7 @@
 			var curId = (app.curRoom ? app.curRoom.id : '');
 			var curSideId = (app.curSideRoom ? app.curSideRoom.id : '');
 
-			var buf = '<ul>' + this.renderRooms([app.rooms[''], app.rooms['teambuilder'], app.rooms['ladder']]) + '</ul>';
+			var buf = '<ul>' + this.renderRooms([app.rooms[''], app.rooms['teambuilder'], app.rooms['dexbuilder'], app.rooms['ladder']]) + '</ul>';
 			if (app.roomList.length) buf += this.renderRooms(app.roomList);
 			var sideBuf = this.renderRooms(app.sideRoomList);
 			sideBuf += '<li><a class="button' + (curId === 'rooms' || curSideId === 'rooms' ? ' cur' : '') + '" href="' + app.root + 'rooms"><i class="fa fa-plus"></i> <span>&nbsp;</span></a></li>';
