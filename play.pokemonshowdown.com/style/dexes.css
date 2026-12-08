@@ -20,6 +20,7 @@
 	--dexmark: 55%, 80%;
 	--dexmarktext: #000000;
 	--dexedited: #FBE7A1;
+	--dexchangedtext: #8A5A00;
 }
 .dark {
 	--dexgood: #2c4a2c;
@@ -43,6 +44,7 @@
 	--dexmark: 70%, 36%;
 	--dexmarktext: #FFFFFF;
 	--dexedited: #5A4A16;
+	--dexchangedtext: #E6CF8A;
 }
 .dexpokemon,
 .dextierlist,
@@ -63,8 +65,7 @@
 .dexsubpage .dexbuildertabs,
 .dexviewroom .dexsubbar,
 .dexsave,
-.dexsubpage .teampane > .dexmenu,
-.dexsubpage .teampane > .dexheading {
+.dexsubpage .dexhomebar {
 	display: none;
 }
 .dexpokemon .result a,
@@ -628,12 +629,6 @@
 	max-height: 360px;
 	overflow-y: auto;
 }
-.dexmenu {
-	float: right;
-	position: relative;
-	z-index: 1;
-	margin: 2px 8px 0 4px;
-}
 .ps-popup .dexsettings .label {
 	width: auto;
 }
@@ -874,35 +869,80 @@
 	margin-top: 0;
 	margin-bottom: 4px;
 }
-.dexbuildertabs {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	margin: 4px 15px 10px 7px;
+.dexhomebar {
+	margin: -5px 0 0 -8px;
 }
-.dexbuildertab {
-	display: grid;
-	grid-template-columns: 40px 110px 40px;
-	column-gap: 8px;
-	align-items: center;
-	justify-content: center;
-	width: 100%;
-	height: 49px;
-	font-size: 14pt;
-	text-align: center;
+.dexhome .setchart-nickname {
+	z-index: 1;
+}
+.dexhome .dexfield {
+	display: block;
+	box-sizing: border-box;
+	width: 108px;
+	height: 24px;
+	margin: 2px 3px 1px 1px;
+	padding: 1px;
+	text-align: left;
 	white-space: nowrap;
+	overflow: hidden;
 }
-.dexbuildertab:disabled {
-	opacity: 0.5;
-	cursor: default;
+.dexhomechart .setcell-item .dexfield {
+	width: 118px;
+	margin-right: 0;
 }
-.dexbuildertab .dextabicon {
+.dexhomechart .setcell-ability .dexfield {
+	margin-left: 0;
+}
+.dexhomechart .setcol-moves .dexfield {
+	width: 133px;
+}
+.dexhomechart .dexfield img {
+	vertical-align: -3px;
+}
+.dexhomechart .dexfield small {
+	font-size: inherit;
+}
+.dexadded {
+	color: var(--dexgoodtext);
+}
+.dexchanged {
+	color: var(--dexchangedtext);
+}
+.dexhomechart {
+	background-position: -38px -48px;
+	background-size: 192px;
+}
+.dexhomechart .setdetails {
+	overflow: hidden;
+	cursor: pointer;
+}
+.dexhomechart .setrow-icons {
+	height: 32px;
+	margin-top: -8px;
+}
+.dexhomechart .setcell-typeicons {
+	float: none;
+	margin: 0;
+}
+.dexhomechart .setcell-typeicons button {
 	display: flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	height: 30px;
-	font-size: 16pt;
+	width: 230px;
+	height: 14px;
+	margin: 2px 0 0 1px;
+	box-sizing: border-box;
+	border: 1px solid #000000;
+	border-radius: 3px;
+	padding: 0;
+	overflow: hidden;
+	cursor: pointer;
+}
+.dexhomechart .setcell-typeicons span {
+	background-size: 3200px 1400px;
+	background-position: -1650px -250px;
+	image-rendering: pixelated;
+}
+.dexhomechart .setstats .statrow-head em {
+	width: 27px;
 }
 .dexmonchart .dextypeselects {
 	display: flex;
