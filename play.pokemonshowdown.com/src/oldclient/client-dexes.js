@@ -344,10 +344,41 @@
 			});
 			addFormats();
 			needTeamFormats();
-			if (app.rooms.teambuilder) app.rooms.teambuilder.updateFolderList();
+			var changed = {};
+			$.each(DexViews.list, function (i, summary) {
+				var old = previous[summary.id];
+				if (!old || old.hash === summary.hash && old.updated === summary.updated) return;
+				changed[summary.id] = 1;
+				delete DexViews.entries[summary.id];
+			});
+			$.each(DexViews.formats, function (formatid, summary) {
+				if (changed[summary.id]) delete DexViews.formatDetails[formatid];
+			});
+			var teambuilder = app.rooms.teambuilder;
+			if (teambuilder) teambuilder.updateFolderList();
+			var teamDex = teambuilder && teambuilder.curTeam && formatDex(teambuilder.curTeam.format);
+			if (teamDex && changed[teamDex.id]) useTeamDex(teambuilder);
 			$.each(dexRooms(), function (i, room) {
 				room.update();
 			});
+		});
+		app.on('response:dexchanged', function (ids) {
+			var listed = false;
+			$.each(ids || [], function (i, id) {
+				var summary = DexViews.known[id];
+				if (!summary) {
+					listed = true;
+					return;
+				}
+				DexViews.query(summary.password ? id + '-' + summary.password + 'pw' : id).then(DexViews.know, function () {
+					delete DexViews.known[id];
+					$.each(dexRooms(), function (j, room) {
+						if (room.dexid === id) room.viewQuerying = false;
+					});
+					app.trigger('response:dexes', DexViews.list.filter(function (other) { return other.id !== id; }));
+				});
+			});
+			if (listed) app.send('/crq dexes');
 		});
 		app.on('response:dexcreate response:dexedit', function (data) {
 			if (!data) return;

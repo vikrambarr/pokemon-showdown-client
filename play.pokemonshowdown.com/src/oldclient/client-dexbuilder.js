@@ -2,7 +2,6 @@
 
 	var DexViews = window.DexViews;
 	var DexConfirmPopup = DexViews.ui.DexConfirmPopup;
-	var TAB_ICONS = { Pokedex: 'paw', Moves: 'bolt', Abilities: 'star', Items: 'shopping-bag', TypeChart: 'th' };
 	var SINGLES_TIERS = ['AG', 'Uber', '(Uber)', 'OU', '(OU)', 'UUBL', 'UU', 'RUBL', 'RU', 'NUBL', 'NU', '(NU)', 'PUBL', 'PU', '(PU)', 'ZUBL', 'ZU', 'NFE', 'LC', 'Illegal', 'Unreleased'];
 	var DOUBLES_TIERS = ['DUber', '(DUber)', 'DOU', 'DBL', '(DOU)', 'DUU', '(DUU)', 'NFE', 'LC', 'Illegal', 'Unreleased'];
 	var TIER_STYLES = [['singles', "Singles", 'tier'], ['natdex', "National Dex", 'natDexTier'], ['doubles', "Doubles", 'doublesTier'], ['vgc', "VGC", ''], ['lc', "LC", 'tier'], ['dexorder', "Pok\u00E9dex order", '']];
@@ -777,6 +776,28 @@
 		}
 	});
 
+	var DexChangedPopup = Popup.extend({
+		type: 'semimodal',
+		initialize: function (data) {
+			this.room = data.room;
+			this.changed = data.changed;
+			this.$el.html('<p>These were changed by someone else while you were editing them:</p>' +
+				'<p>' + data.changed.map(function (entry) { return BattleLog.escapeHTML(entry[2]); }).join(', ') + '</p>' +
+				'<p class="buttonbar"><button type="button" class="button" name="close"><strong>Keep my edits</strong></button> ' +
+				'<button type="button" class="button" name="discardChanges">Discard my edits</button></p>');
+		},
+		discardChanges: function () {
+			this.close();
+			var room = this.room;
+			if (!room.dexDraft) return;
+			$.each(this.changed, function (i, entry) {
+				delete room.dexDraft[entry[0]][entry[1]];
+			});
+			room.applyDexDraft();
+			room.refreshDexPage();
+		}
+	});
+
 	var DexCopyPopup = Popup.extend({
 		type: 'semimodal',
 		initialize: function (data) {
@@ -808,9 +829,7 @@
 			'click .dextierpage a[data-entry]': 'clickDexTierEntry',
 			'change select[name=dexsource]': 'changeDexSource',
 			'click .dextypeedit td[data-defender]': 'cycleDexTypeMatchup',
-			'click .dextypeedit th[data-type]': 'openDexType',
-			'mouseenter .dexbuildertab': 'hoverDexTab',
-			'mouseleave .dexbuildertab': 'hoverDexTab'
+			'click .dextypeedit th[data-type]': 'openDexType'
 		},
 		initialize: function () {
 			this.$el.addClass('ps-room-light').addClass('scrollable');
@@ -882,11 +901,9 @@
 				return;
 			}
 			this.saveState = '';
-			var buf = '<button class="button dexmenu" name="openDexSettings" title="Dex settings"><i class="fa fa-ellipsis-h"></i></button>';
-			this.showDex(summary, true, buf + '<h2 class="dexheading">' + this.dexHeadingHTML() + '</h2>');
+			this.showDex(summary, true);
 		},
-		showDex: function (summary, editable, buf) {
-			this.$el.removeClass('dexsubpage');
+		showDex: function (summary, editable) {
 			this.dexid = summary.id;
 			this.dexSummary = summary;
 			this.dexTab = '';
@@ -897,14 +914,14 @@
 			this.dexFormat = '';
 			this.dexFormatId = '';
 			this.dexEditable = editable;
-			buf += '<div class="dexpage"><div class="dexbuildertabs"></div><div class="dexbuildersub">' +
-				'<p class="dexsubbar"><button class="button" name="closeDexTab"><i class="fa fa-chevron-left"></i> Dex</button> <strong class="dexsubtitle"></strong></p>' +
+			var buf = '<div class="dexpage"><div class="dexbuildertabs"></div><div class="dexbuildersub">' +
 				'<ul class="dexformattabs dexscope"></ul><p class="dexpokemonsearch"><input type="search" class="textbox" name="pokemonsearch" placeholder="Search Pok&eacute;mon" size="30" autocomplete="off" />' +
 				' <button class="button" name="newDexPokemon" style="display:none"><i class="fa fa-plus"></i> Create</button>' +
 				'<button class="button" name="newDexEffect" style="display:none"><i class="fa fa-plus"></i> Create</button> <span class="dexsourcepick"></span> <span class="dexselectbar dexselectslot"></span></p>' +
 				'<div class="dextabempty"></div><div class="dexpokemon"></div><div class="dexformatpage"></div><div class="dextierpage" style="display:none"></div></div></div>' +
 				'<div class="dexmonpage" style="display:none"></div>';
 			this.$('.teampane').html(buf);
+			this.$('.dexbuildersub, .dexmonpage').on('scroll', this.updateDexScroll.bind(this));
 			this.loadDex(summary);
 		},
 		loadDex: function (summary) {
@@ -928,23 +945,16 @@
 		},
 		dexTabs: function (summary) {
 			return summary.counts.map(function (count, i) {
-				return [i, TAB_ICONS[count.table], count.name, count.table];
-			}).concat([['tiers', 'sort-amount-desc', "Tiers"], ['formats', 'trophy', "Formats"]]);
-		},
-		dexTabsHTML: function (summary) {
-			var gen = DexViews.genOf(summary.mod);
-			var unused = { Abilities: gen <= 2 && "abilities", Items: gen <= 1 && "held items" };
-			return this.dexTabs(summary).map(function (tab) {
-				return '<button class="team dexbuildertab" name="showDexTab" value="' + tab[0] + '"' + (unused[tab[3]] ? ' disabled title="Gen ' + gen + ' has no ' + unused[tab[3]] + '"' : '') + '><span class="dextabicon"><i class="fa fa-' + tab[1] + '"></i></span>' + tab[2] + '<span class="dextabicon"><i class="fa fa-' + tab[1] + '"></i></span></button>';
-			}).join('');
-		},
-		hoverDexTab: function (e) {
-			$(e.currentTarget).toggleClass('team-hover', e.type === 'mouseenter');
+				return [i, count.name];
+			}).concat([['tiers', "Tiers"], ['formats', "Formats"]]);
 		},
 		renderBuilderDex: function (summary, loadedView) {
 			var sameView = this.dexBaseView === loadedView && this.dexSearch;
+			var oldView = this.dexBaseView;
+			var saving = this.dexSaving;
 			this.settleDexSave();
 			this.dexBaseView = loadedView;
+			if (oldView && !saving) this.checkDexDraft(oldView);
 			this.applyDexDraft();
 			var dexView = this.dexView;
 			var formats = summary.formats.map(function (format) { return format.id; });
@@ -983,11 +993,6 @@
 					this.closeDexPokemon();
 				}
 			}
-		},
-		closeDexTab: function (value, button) {
-			if (button) return this.leaveDex(button, function () { this.closeDexTab(); });
-			this.showDexTab('');
-			this.dexScroller().scrollTop(0);
 		},
 		renderDexTiers: function () {
 			var self = this;
@@ -1132,7 +1137,8 @@
 			});
 		},
 		dexScroller: function () {
-			return this.$('.teampane');
+			var $page = this.$('.dexmonpage');
+			return $page.is(':visible') ? $page : this.$('.dexbuildersub');
 		},
 		show: function () {
 			Room.prototype.show.apply(this, arguments);
@@ -1140,13 +1146,7 @@
 		},
 		showDexTab: function (tab, button) {
 			if (button) return this.leaveDex(button, function () { this.showDexTab(tab); });
-			var home = tab === '' || tab === null || tab === undefined;
-			this.$el.toggleClass('dexsubpage', !home);
-			if (home) {
-				this.dexTab = '';
-				this.$('.dexbuildertab').removeClass('cur').blur();
-				return;
-			}
+			if (tab === '' || tab === null || tab === undefined) tab = '0';
 			if (tab !== this.dexTab) this.dexScroller().scrollTop(0);
 			if (String(tab) !== this.dexTab) {
 				this.dexScope = 'in';
@@ -1166,7 +1166,6 @@
 				this.$el.removeClass('dextypespage');
 				this.dexTab = 'tiers';
 				this.$('.dexscope, .dexpokemonsearch, .dexpokemon, .dextabempty, .dexformatpage').hide();
-				this.$('.dexsubtitle').text("Tiers");
 				this.renderDexTiers();
 				return;
 			}
@@ -1192,7 +1191,6 @@
 			if (pokemon) this.dexSearch.updateScroll();
 			if (formats && this.dexFormatId !== this.dexFormat) this.openDexFormat(this.dexFormat);
 			if (formats && this.dexFormatSearch) this.dexFormatSearch.updateScroll();
-			this.$('.dexsubtitle').text(this.$('.dexbuildertab[value="' + this.dexTab + '"]').contents().filter(function () { return this.nodeType === 3; }).text());
 			var table = this.dexSummary.counts[this.dexTab] && this.dexSummary.counts[this.dexTab].table;
 			this.$('button[name=newDexPokemon]').toggle(this.dexEditable && table === 'Pokedex' && this.dexScope !== 'out');
 			this.$('button[name=newDexEffect]').toggle(this.dexEditable && !!EFFECT_KINDS[table] && this.dexScope !== 'out').attr('title', 'Create a new ' + EFFECT_KINDS[table]);
@@ -1230,8 +1228,7 @@
 			var dex = this.dexView.dex;
 			var names = dex.types.names().filter(function (name) { return dex.types.get(name).exists !== false; });
 			var editable = this.dexEditable;
-			var buf = '<div class="teamwrapper">' + (this.dexEditable ? '<div class="pad"><button name="closeDexTab" class="button"><i class="fa fa-chevron-left"></i> Dex</button></div>' : '') +
-				'<div class="teamchartbox individual"><ol class="teamchart"><li>';
+			var buf = '<div class="teamwrapper"><div class="teamchartbox individual"><ol class="teamchart"><li>';
 			if (editable) {
 				buf += '<div class="setmenu">' + this.dexSaveHTML('dexsave') +
 					(this.dexTypesResettable().length ? ' <button name="resetDexTypes"><i class="fa fa-undo"></i>Reset to base</button>' : '') + '</div>';
@@ -1666,7 +1663,7 @@
 			var state = this.saveState === 'saving' ? '<i class="fa fa-refresh"></i> Saving...' :
 				this.saveState === 'failed' ? '<i class="fa fa-exclamation-triangle"></i> Not saved' :
 				this.saveState === 'saved' ? '<i class="fa fa-check"></i> Saved' : '';
-			return '<i class="fa fa-folder-open"></i> ' + BattleLog.escapeHTML(summary.name) +
+			return BattleLog.escapeHTML(summary.name) +
 				(state ? ' <small class="dexsavestate">' + state + '</small>' : '');
 		},
 		setSaveState: function (state) {
@@ -1745,6 +1742,22 @@
 				return;
 			}
 			if (Object.keys(fields).every(function (field) { return field === 'name'; })) delete this.dexDraft[kind][key];
+		},
+		checkDexDraft: function (oldView) {
+			var draft = this.dexDraft;
+			var view = this.dexBaseView;
+			if (!draft || oldView === view) return;
+			var changed = [];
+			$.each(draft.pokemon, function (id) {
+				var rows = function (from) { return JSON.stringify([from.Pokedex[id], DexViews.learnsetOf(from, id)]); };
+				if (rows(oldView) !== rows(view)) changed.push(['pokemon', id, view.dex.species.get(id).name]);
+			});
+			$.each(draft.effects, function (key) {
+				var split = key.split(':');
+				var row = (view[split[0]] || {})[split[1]];
+				if (JSON.stringify((oldView[split[0]] || {})[split[1]]) !== JSON.stringify(row)) changed.push(['effects', key, row && row.name || split[1]]);
+			});
+			if (changed.length) app.addPopup(DexChangedPopup, { room: this, changed: changed });
 		},
 		applyDexDraft: function () {
 			var draft = this.dexDraft;
@@ -1935,7 +1948,6 @@
 		initialize: function () {
 			this.$el.addClass('ps-room-light').addClass('scrollable').addClass('dexroom');
 			this.$el.html('<div class="teampane"><p><em>Loading...</em></p></div>');
-			this.$('.teampane').on('scroll', this.updateDexScroll.bind(this));
 			this.update();
 		},
 		viewedSummary: function () {
@@ -1967,7 +1979,6 @@
 			if (this.title !== summary.name || this.dexEditable !== editable) {
 				this.title = summary.name;
 				this.dexEditable = editable;
-				this.$el.toggleClass('dexviewroom', !editable);
 				app.topbar.updateTabbar();
 			}
 			if (editable) {
@@ -1979,13 +1990,14 @@
 			this.teamListKey = '';
 			if (this.dexid !== summary.id || this.curSummary) {
 				this.curSummary = null;
-				return this.showDex(summary, false, '');
+				return this.showDex(summary, false);
 			}
 			if (this.dexKey(summary) !== this.dexKey(this.dexSummary)) return this.loadDex(summary);
 			this.$('.dexheader').html(this.dexHeaderHTML(summary));
 		},
 		dexHeaderHTML: function (summary) {
-			var buf = '<h2>' + BattleLog.escapeHTML(summary.name) + '</h2>';
+			var buf = this.dexEditable ? '<button class="button dexmenu" name="openDexSettings" title="Dex settings"><i class="fa fa-ellipsis-h"></i></button>' +
+				'<h2 class="dexheading">' + this.dexHeadingHTML() + '</h2>' : '<h2>' + BattleLog.escapeHTML(summary.name) + '</h2>';
 			if (summary.description) buf += '<p>' + BattleLog.escapeHTML(summary.description).replace(/\n/g, '<br />') + '</p>';
 			if (!summary.owner) return buf + '<p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button></p>';
 			buf += '<p><strong>Made by:</strong> ' + BattleLog.escapeHTML(summary.owner);
@@ -1994,13 +2006,10 @@
 			return buf + '</p><p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button></p>';
 		},
 		dexTabsHTML: function (summary) {
-			if (this.dexEditable) return window.DexBuilderRoom.prototype.dexTabsHTML.call(this, summary);
+			var cur = String(this.dexTab || 0);
 			return '<div class="dexheader">' + this.dexHeaderHTML(summary) + '</div><ul class="dexformattabs">' + this.dexTabs(summary).map(function (tab) {
-				return '<li><button class="button" name="showDexTab" value="' + tab[0] + '">' + tab[2] + '</button></li>';
+				return '<li><button class="button' + (String(tab[0]) === cur ? ' cur' : '') + '" name="showDexTab" value="' + tab[0] + '">' + tab[1] + '</button></li>';
 			}).join('') + '</ul>';
-		},
-		showDexTab: function (tab) {
-			window.DexBuilderRoom.prototype.showDexTab.call(this, this.dexEditable || tab !== '' && tab !== null && tab !== undefined ? tab : '0');
 		}
 	});
 
