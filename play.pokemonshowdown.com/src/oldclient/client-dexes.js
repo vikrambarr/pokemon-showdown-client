@@ -90,7 +90,6 @@
 				var typedSearch = room.dexSearch && room.dexSearch.engine.typedSearch;
 				if (typedSearch) room.dexSearch.setType(typedSearch.searchType, 'gen' + room.dexView.gen);
 				if (room.dexSelect) room.dexSelect.render();
-				if (room.dexEditable && room.dexView) room.$('.dexbuildertabs').html(room.dexTabsHTML(room.dexSummary, room.dexView));
 				if (room.dexFormatSearch && room.dexFormatKind) room.showDexFormatList(room.dexFormatKind);
 				if (room.dexSpecies) room.updateDexLearnsetCount(true);
 				if (room.dexSummary && room.dexSummary.counts[room.dexTab] && room.dexSummary.counts[room.dexTab].table === 'TypeChart') room.showDexTab(room.dexTab);
