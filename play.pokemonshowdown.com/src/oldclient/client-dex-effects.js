@@ -722,7 +722,7 @@
 			var name = getter ? view.dex[getter].get(id).name : entries && entries.names && entries.names[id];
 			if (this.$('.dexpage').is(':visible')) this.dexScrollTop = this.dexScroller().scrollTop();
 			var shown = !!this.dexEffectData && this.$('.dexmonpage').is(':visible');
-			keep = keep && this.dexEffect && this.dexEffect.table === table && this.dexEffect.id === id;
+			keep = this.dexEffect && this.dexEffect.table === table && this.dexEffect.id === id && keep;
 			var effect = this.dexEffect = { table: table, id: id, name: name || id, from: keep ? this.dexEffect.from : from || '' };
 			if (this.dexCodeFor !== table + ':' + id) {
 				this.dexCodeFor = table + ':' + id;
@@ -733,7 +733,7 @@
 			this.$('.dexpage').hide();
 			this.$('.dexmonpage').show();
 			if (keep && this.dexEffectData) {
-				this.renderDexEffect();
+				if (keep !== 'saved') this.renderDexEffect();
 			} else {
 				this.dexEffectData = null;
 				this.dexAddedAttributes = {};
@@ -749,6 +749,7 @@
 				room.dexConditionData = {};
 				$.each(data.conditions, function (conditionid, condition) { room.dexConditionData[conditionid] = fixSlots(condition); });
 				effect.name = data.name;
+				if (keep === 'saved') return room.markDexEdits();
 				room.renderDexEffect();
 			}, function (err) {
 				if (room.dexEffect === effect) room.showDexEffectLoading(err.message);
@@ -820,7 +821,7 @@
 			var focused = this.$('.dexmonpage input:focus');
 			var focusKey = focused.length && (focused.attr('name') || focused.closest('[data-path]').attr('data-path'));
 
-			var buf = '<div class="pad">' + this.dexEffectBackHTML() + '</div>';
+			var buf = '<div class="pad">' + this.dexEffectBackHTML() + ' <span class="dexproblem message-error"></span></div>';
 			var start = table === 'Moves' || table === 'Abilities' ? 'list' : 'fields';
 			buf += '<div class="teambar"><button name="showDexEffectPanel" value="' + start + '" class="pokemon"><i class="fa fa-pencil"></i> Editor</button>';
 			buf += ' <button name="showDexEffectPanel" value="code" class="pokemon"><i class="fa fa-code"></i> Code</button>';
@@ -1813,7 +1814,7 @@
 			});
 		},
 		copyDexEffect: function (value, button) {
-			if (this.dexDraft) return this.leaveDex(button, function () { this.copyDexEffect(value, button); });
+			if (this.dexUnsent().length) return this.leaveDex(button, function () { this.copyDexEffect(value, button); });
 			app.addPopup(DexViews.ui.DexCopyPopup, { room: this, kind: KINDS[this.dexEffect.table], name: this.dexEffectData.name, sourceEl: button });
 		}
 	});

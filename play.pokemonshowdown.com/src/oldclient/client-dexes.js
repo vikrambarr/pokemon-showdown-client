@@ -93,7 +93,8 @@
 				if (room.dexFormatSearch && room.dexFormatKind) room.showDexFormatList(room.dexFormatKind);
 				if (room.dexSpecies) room.updateDexLearnsetCount(true);
 				if (room.dexSummary && room.dexSummary.counts[room.dexTab] && room.dexSummary.counts[room.dexTab].table === 'TypeChart') room.showDexTab(room.dexTab);
-				if (room.dexEffect && room.dexEffectData) room.renderDexEffect();
+				if (room.dexEffect && room.dexEffectData && room.$('.dexmonpage :focus').length) room.markDexEdits();
+				else if (room.dexEffect && room.dexEffectData) room.renderDexEffect();
 			});
 		}, function () {
 			missingEntries[dexid] = true;

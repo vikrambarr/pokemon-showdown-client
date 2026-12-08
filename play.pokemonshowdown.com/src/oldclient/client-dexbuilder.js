@@ -759,42 +759,15 @@
 		initialize: function (data) {
 			this.room = data.room;
 			this.callback = data.callback;
-			this.$el.html('<p>You have unsaved changes.</p>' +
-				'<p class="buttonbar"><button type="button" class="button" name="saveChanges"><strong>Save</strong></button> ' +
-				'<button type="button" class="button" name="discardChanges">Discard</button> <button type="button" name="close" class="button">Cancel</button></p>');
-		},
-		saveChanges: function () {
-			this.close();
-			this.room.dexLeaving = this.callback;
-			this.room.saveDexDraft();
+			this.$el.html('<p>These changes couldn\'t be saved:</p>' + this.room.dexProblemsHTML() +
+				'<p class="buttonbar"><button type="button" class="button" name="discardChanges"><strong>Discard</strong></button> ' +
+				'<button type="button" name="close" class="button">Cancel</button></p>');
 		},
 		discardChanges: function () {
 			this.close();
 			this.room.dexDraft = null;
 			this.room.applyDexDraft();
 			this.callback();
-		}
-	});
-
-	var DexChangedPopup = Popup.extend({
-		type: 'semimodal',
-		initialize: function (data) {
-			this.room = data.room;
-			this.changed = data.changed;
-			this.$el.html('<p>These were changed by someone else while you were editing them:</p>' +
-				'<p>' + data.changed.map(function (entry) { return BattleLog.escapeHTML(entry[2]); }).join(', ') + '</p>' +
-				'<p class="buttonbar"><button type="button" class="button" name="close"><strong>Keep my edits</strong></button> ' +
-				'<button type="button" class="button" name="discardChanges">Discard my edits</button></p>');
-		},
-		discardChanges: function () {
-			this.close();
-			var room = this.room;
-			if (!room.dexDraft) return;
-			$.each(this.changed, function (i, entry) {
-				delete room.dexDraft[entry[0]][entry[1]];
-			});
-			room.applyDexDraft();
-			room.refreshDexPage();
 		}
 	});
 
@@ -913,6 +886,7 @@
 			this.dexEffect = null;
 			this.dexFormat = '';
 			this.dexFormatId = '';
+			this.dexFailed = {};
 			this.dexEditable = editable;
 			var buf = '<div class="dexpage"><div class="dexbuildertabs"></div><div class="dexbuildersub">' +
 				'<ul class="dexformattabs dexscope"></ul><p class="dexpokemonsearch"><input type="search" class="textbox" name="pokemonsearch" placeholder="Search Pok&eacute;mon" size="30" autocomplete="off" />' +
@@ -950,11 +924,9 @@
 		},
 		renderBuilderDex: function (summary, loadedView) {
 			var sameView = this.dexBaseView === loadedView && this.dexSearch;
-			var oldView = this.dexBaseView;
-			var saving = this.dexSaving;
+			var saved = this.dexSaving && this.dexSavingDone;
 			this.settleDexSave();
 			this.dexBaseView = loadedView;
-			if (oldView && !saving) this.checkDexDraft(oldView);
 			this.applyDexDraft();
 			var dexView = this.dexView;
 			var formats = summary.formats.map(function (format) { return format.id; });
@@ -979,9 +951,11 @@
 			} else if (pendingEffect) {
 				this.openDexEffect(pendingEffect[0], pendingEffect[1]);
 			} else if (this.dexEffect) {
-				this.openDexEffect(this.dexEffect.table, this.dexEffect.id, this.dexEffect.from, true);
+				this.openDexEffect(this.dexEffect.table, this.dexEffect.id, this.dexEffect.from, saved ? 'saved' : true);
 			} else if (species) {
-				if (dexView.species[species.id]) {
+				if (saved && dexView.species[species.id]) {
+					this.dexSpecies = dexView.dex.species.get(species.id);
+				} else if (dexView.species[species.id]) {
 					this.reopenDexPokemon(species.name, panel);
 				} else {
 					this.closeDexPokemon();
@@ -1038,7 +1012,7 @@
 			this.tierDetails = details;
 			this.tierActiveStyle = style;
 			var buf = '<p><label class="label">Format:</label><button class="select formatselect" name="selectTierFormat" value="' + BattleLog.escapeHTML(this.tierFormat || '') + '">' +
-				(this.tierFormat ? BattleLog.escapeFormat(this.tierFormat) : '(All formats)') + '</button>' + (this.dexEditable ? this.dexSaveHTML('button dexsave') : '') + '</p>';
+				(this.tierFormat ? BattleLog.escapeFormat(this.tierFormat) : '(All formats)') + '</button></p>';
 			buf += '<p><label class="label">Tiers: <select name="tierstyle" class="button"' + (details && !this.dexEditable ? ' disabled' : '') + '>' + TIER_STYLES.map(function (entry) {
 				return '<option value="' + entry[0] + '"' + (entry[0] === style ? ' selected' : '') + '>' + entry[1] + '</option>';
 			}).join('') + '</select></label></p>';
@@ -1211,6 +1185,10 @@
 			var dexid = this.dexid;
 			var room = this;
 			var search = this.dexSearch = this.createDexList(this.$('.dexpokemon'), 'dexListZoom');
+			DexViews.ui.rowClasses(search, function (id, type) {
+				var table = Object.keys(EFFECT_KINDS).filter(function (each) { return EFFECT_KINDS[each] === type; })[0];
+				return room.dexFailed[type === 'pokemon' ? 'pokemon:' + toID(id) : 'effects:' + table + ':' + toID(id)] ? ' dexfailed' : '';
+			});
 			this.dexSelect = DexViews.ui.selectable(search, this.dexSelectOptions(function () {
 				return search.engine.typedSearch ? search.engine.typedSearch.searchType : '';
 			}));
@@ -1230,7 +1208,7 @@
 			var editable = this.dexEditable;
 			var buf = '<div class="teamwrapper"><div class="teamchartbox individual"><ol class="teamchart"><li>';
 			if (editable) {
-				buf += '<div class="setmenu">' + this.dexSaveHTML('dexsave') +
+				buf += '<div class="setmenu">' +
 					(this.dexTypesResettable().length ? ' <button name="resetDexTypes"><i class="fa fa-undo"></i>Reset to base</button>' : '') + '</div>';
 			}
 			buf += '<div class="setchart ladder dextypechart' + (editable ? ' dextypeedit' : '') + '"><table>';
@@ -1661,7 +1639,7 @@
 		dexHeadingHTML: function () {
 			var summary = this.curSummary;
 			var state = this.saveState === 'saving' ? '<i class="fa fa-refresh"></i> Saving...' :
-				this.saveState === 'failed' ? '<i class="fa fa-exclamation-triangle"></i> Not saved' :
+				this.saveState === 'failed' ? '<button class="button" name="showDexProblems"><i class="fa fa-exclamation-triangle"></i> Not saved</button>' :
 				this.saveState === 'saved' ? '<i class="fa fa-check"></i> Saved' : '';
 			return BattleLog.escapeHTML(summary.name) +
 				(state ? ' <small class="dexsavestate">' + state + '</small>' : '');
@@ -1678,17 +1656,32 @@
 			}
 			DexViews.ui.openDexPage(app, value);
 		},
+		dexProblemsHTML: function () {
+			var failed = this.dexFailed;
+			return '<p>' + Object.keys(failed).map(function (key) { return BattleLog.escapeHTML(failed[key]); }).join('<br />') + '</p>';
+		},
+		showDexProblems: function (value, target) {
+			app.addPopup(Popup, { htmlMessage: 'These changes couldn\'t be saved:' + this.dexProblemsHTML(), sourceEl: target });
+		},
 		leaveDex: function (sourceEl, callback) {
-			if (!this.dexDraft && this.dexSaving && !this.dexSavingDone) {
+			this.dexLeaving = callback;
+			this.saveDexDraft();
+			if (!this.dexLeaving || this.dexSaveWanted) return;
+			this.dexLeaving = null;
+			if (this.dexSaving && !this.dexSavingDone) {
 				this.dexQuitting = callback;
 				return;
 			}
-			if (!this.dexDraft) return callback.call(this);
-			app.addPopup(DexUnsavedPopup, { room: this, sourceEl: sourceEl, callback: callback.bind(this) });
+			callback.call(this);
 		},
 		requestLeave: function (e) {
-			if (!this.dexDraft) return true;
-			this.leaveDex(e && e.currentTarget, function () { app.leaveRoom(this.id); });
+			if (!this.dexDraft && !(this.dexSaving && !this.dexSavingDone)) return true;
+			var sourceEl = e && e.currentTarget;
+			this.leaveDex(sourceEl, function () {
+				var room = this;
+				if (!this.dexDraft) return app.leaveRoom(this.id);
+				app.addPopup(DexUnsavedPopup, { room: this, sourceEl: sourceEl, callback: function () { app.leaveRoom(room.id); } });
+			});
 			return false;
 		},
 		newDex: function (sourceEl) {
@@ -1711,7 +1704,11 @@
 			else if (kind === 'effects') draft.effects[key] = DexViews.mergeEffect(draft.effects[key] || {}, fields, true);
 			else mergeFields(draft[kind][key] || (draft[kind][key] = {}), fields);
 			if (!this.dexSaving) this.pruneDexDraft(kind, key);
+			delete this.dexFailed[kind + ':' + key];
 			this.applyDexDraft();
+			var self = this;
+			clearTimeout(this.dexSaveTimer);
+			this.dexSaveTimer = setTimeout(function () { self.saveDexDraft(); }, 1000);
 		},
 		pruneDexDraft: function (kind, key) {
 			var base = this.dexBaseView;
@@ -1743,25 +1740,14 @@
 			}
 			if (Object.keys(fields).every(function (field) { return field === 'name'; })) delete this.dexDraft[kind][key];
 		},
-		checkDexDraft: function (oldView) {
-			var draft = this.dexDraft;
-			var view = this.dexBaseView;
-			if (!draft || oldView === view) return;
-			var changed = [];
-			$.each(draft.pokemon, function (id) {
-				var rows = function (from) { return JSON.stringify([from.Pokedex[id], DexViews.learnsetOf(from, id)]); };
-				if (rows(oldView) !== rows(view)) changed.push(['pokemon', id, view.dex.species.get(id).name]);
-			});
-			$.each(draft.effects, function (key) {
-				var split = key.split(':');
-				var row = (view[split[0]] || {})[split[1]];
-				if (JSON.stringify((oldView[split[0]] || {})[split[1]]) !== JSON.stringify(row)) changed.push(['effects', key, row && row.name || split[1]]);
-			});
-			if (changed.length) app.addPopup(DexChangedPopup, { room: this, changed: changed });
-		},
 		applyDexDraft: function () {
 			var draft = this.dexDraft;
-			if (draft && $.isEmptyObject(draft.pokemon) && !draft.tiers.length && $.isEmptyObject(draft.formats) && $.isEmptyObject(draft.effects)) this.dexDraft = null;
+			if (draft && $.isEmptyObject(draft.pokemon) && !draft.tiers.length && $.isEmptyObject(draft.formats) && $.isEmptyObject(draft.effects)) draft = this.dexDraft = null;
+			for (var failed in this.dexFailed) {
+				var kind = failed.slice(0, failed.indexOf(':'));
+				if (!draft || !(kind === 'tiers' ? draft.tiers.length : draft[kind][failed.slice(kind.length + 1)])) delete this.dexFailed[failed];
+			}
+			if (this.saveState === 'failed' && $.isEmptyObject(this.dexFailed)) this.setSaveState('');
 			var pokemon = {};
 			var effects = {};
 			$.each([this.dexSaving, this.dexDraft], function (i, layer) {
@@ -1775,7 +1761,6 @@
 			});
 			var base = this.dexBaseView;
 			if (base) this.dexView = DexViews.current = $.isEmptyObject(pokemon) && $.isEmptyObject(effects) ? base : DexViews.draft(base, pokemon, this.dexView, effects);
-			this.updateDexDraftBar();
 			if (this.dexSpecies || this.dexFamilyOf || this.dexEffectData) this.markDexEdits();
 		},
 		dexTierOps: function () {
@@ -1788,15 +1773,6 @@
 			});
 			return fields ? formatid + ', ' + JSON.stringify(fields) : formatid;
 		},
-		updateDexDraftBar: function () {
-			var draft = this.dexDraft;
-			var count = draft ? Object.keys(draft.pokemon).length + draft.tiers.length + Object.keys(draft.formats).length + Object.keys(draft.effects).length : 0;
-			this.$el.toggleClass('dexdrafting', !!count);
-		},
-		dexSaveHTML: function (className) {
-			return ' <button name="saveDexDraft" class="' + className + '"><i class="fa fa-floppy-o"></i>' +
-				(className === 'dexsave' ? '' : ' ') + 'Save</button>';
-		},
 		refreshDexPage: function () {
 			if (this.dexEffect) return this.renderDexEffect();
 			if (this.dexSpecies) return this.reopenDexPokemon(this.dexSpecies.name, this.dexPanel);
@@ -1808,37 +1784,43 @@
 			this.setupDexSearch(this.dexView);
 			this.dexScroller().scrollTop(top);
 		},
-		saveDexDraft: function () {
+		dexUnsent: function () {
 			var draft = this.dexDraft;
-			if (!draft) return;
-			this.dexSaveWanted = !!this.dexSaving;
-			if (this.dexSaving) return;
-			this.dexSaving = draft;
-			this.dexDraft = null;
+			var failed = this.dexFailed;
+			var unsent = [];
+			if (!draft) return unsent;
+			$.each(['pokemon', 'formats', 'effects'], function (i, kind) {
+				$.each(draft[kind], function (key, fields) { unsent.push([kind, key, fields]); });
+			});
+			if (draft.tiers.length) unsent.push(['tiers', '', draft.tiers]);
+			return unsent.filter(function (entry) { return !failed[entry[0] + ':' + entry[1]]; });
+		},
+		saveDexDraft: function () {
+			clearTimeout(this.dexSaveTimer);
+			var draft = this.dexDraft;
+			var unsent = this.dexUnsent();
+			this.dexSaveWanted = !!(unsent.length && this.dexSaving);
+			if (!unsent.length || this.dexSaving) return;
+			var saving = this.dexSaving = { pokemon: {}, tiers: [], formats: {}, effects: {} };
 			this.dexQuitting = this.dexLeaving;
 			this.dexLeaving = null;
-			var edit = {};
-			var restores = [];
-			var add = function (kind, restore) {
-				(edit[kind] || (edit[kind] = [])).push(restore[2]);
-				restores.push(restore);
-			};
-			$.each(draft.pokemon, function (id, fields) {
-				add('pokemon', ['pokemon', id, fields]);
+			var room = this;
+			$.each(unsent, function (i, entry) {
+				var edit = {};
+				if (entry[0] === 'tiers') {
+					saving.tiers = edit.tiers = draft.tiers;
+					draft.tiers = [];
+					return room.editDex(edit, '', edit.tiers.map(function (op) { return ['tiers', '', op]; }));
+				}
+				saving[entry[0]][entry[1]] = entry[2];
+				delete draft[entry[0]][entry[1]];
+				edit[entry[0] === 'effects' ? EFFECT_KINDS[entry[1].split(':')[0]] : entry[0] === 'formats' ? 'format' : 'pokemon'] = [entry[2]];
+				room.editDex(edit, '', [entry]);
 			});
-			$.each(draft.tiers, function (i, op) {
-				add('tiers', ['tiers', '', op]);
-			});
-			$.each(draft.formats, function (id, fields) {
-				add('format', ['formats', id, fields]);
-			});
-			$.each(draft.effects, function (key, fields) {
-				add(EFFECT_KINDS[key.split(':')[0]], ['effects', key, fields]);
-			});
-			this.editDex(edit, '', restores);
-			this.updateDexDraftBar();
+			if ($.isEmptyObject(this.dexFailed)) this.dexDraft = null;
 		},
 		resetDexDraft: function () {
+			clearTimeout(this.dexSaveTimer);
 			this.dexDraft = null;
 			this.dexQuitting = null;
 			this.dexLeaving = null;
@@ -1846,7 +1828,6 @@
 			this.dexSaving = null;
 			this.dexSavingDone = false;
 			this.dexBaseView = null;
-			this.updateDexDraftBar();
 		},
 		settleDexSave: function () {
 			if (!this.dexSavingDone || this.dexInFlight || this.dexLoading) return;
@@ -1874,9 +1855,10 @@
 			var sent = this.dexInFlight;
 			if (!sent) return false;
 			var answers = this.dexAnswers || (this.dexAnswers = { dexid: sent.dexid, errors: [], failed: [], saved: false });
-			if (data.error) {
+			if (data.error && sent.restore) {
+				answers.failed = answers.failed.concat(sent.restore.map(function (restore) { return restore.concat([data.error]); }));
+			} else if (data.error) {
 				answers.errors.push((sent.label ? sent.label + ': ' : '') + data.error);
-				if (sent.restore) answers.failed = answers.failed.concat(sent.restore);
 			} else {
 				answers.saved = true;
 			}
@@ -1902,12 +1884,7 @@
 			var errors = answers.errors;
 			var quit = this.dexQuitting;
 			this.dexQuitting = null;
-			this.setSaveState(errors.length ? 'failed' : 'saved');
 			DexViews.ui.showSaveProblems(errors, answers.stale);
-			if (errors.length) {
-				this.dexLeaving = null;
-				this.dexSaveWanted = false;
-			}
 			if (!errors.length && answers.skipped) app.addPopup(Popup, { message: "Some Pok\u00e9mon weren't added:\n\n- " + answers.skipped.join('\n- ') });
 			if (answers.dexid !== this.dexid) return DexViews.ui.listDexes(answers.dexes);
 			if (answers.failed.length) {
@@ -1916,6 +1893,11 @@
 				var room = this;
 				$.each(answers.failed, function (i, restore) {
 					room.draftDex(restore[0], restore[1], restore[2]);
+				});
+				$.each(answers.failed, function (i, restore) {
+					var name = restore[2].name;
+					if (later && (restore[0] === 'tiers' ? later.tiers.length : later[restore[0]][restore[1]])) return;
+					room.dexFailed[restore[0] + ':' + restore[1]] = (name && restore[3].indexOf(name) ? name + ': ' : '') + restore[3];
 				});
 				if (later) {
 					var draft = this.dexDraft;
@@ -1932,8 +1914,9 @@
 				this.dexSaving = null;
 			}
 			this.applyDexDraft();
+			this.setSaveState(!$.isEmptyObject(this.dexFailed) ? 'failed' : errors.length ? '' : 'saved');
 			DexViews.ui.listDexes(answers.dexes);
-			if (quit && !errors.length) quit.call(this);
+			if (quit) quit.call(this);
 		}
 	});
 

@@ -909,7 +909,7 @@
 
 			var editable = this.dexEditable;
 			var buf = '<div class="pad">';
-			buf += '<button name="backDexFamily" class="button"><i class="fa fa-chevron-left"></i> Family</button></div>';
+			buf += '<button name="backDexFamily" class="button"><i class="fa fa-chevron-left"></i> Family</button> <span class="dexproblem message-error"></span></div>';
 			buf += '<div class="teambar"><button name="showDexMonPanel" value="list" class="pokemon"><i class="fa fa-pencil"></i> Editor</button>' +
 				' <button name="showDexMonPanel" value="code" class="pokemon"><i class="fa fa-code"></i> Code</button></div>';
 			if (this.dexCodeFor !== 'Pokedex:' + species.id) {
@@ -1052,7 +1052,7 @@
 			if (query) search.find(query);
 		},
 		dexMenuHTML: function (copy, remove, removeValue, extra) {
-			var buf = '<div class="setmenu">' + (this.dexEditable ? this.dexSaveHTML('dexsave') : '') + this.dexEditsHTML() +
+			var buf = '<div class="setmenu">' + this.dexEditsHTML() +
 				(copy ? ' <button name="' + copy + '"><i class="fa fa-plus"></i>Add to Dex</button>' : '') + (this.dexEditable && extra || '');
 			if (this.dexEditable && remove) {
 				buf += ' <button name="' + remove[0] + '"' + (removeValue ? ' value="' + BattleLog.escapeHTML(removeValue) + '"' : '') + '><i class="fa fa-trash"></i>' + remove[1] + '</button>';
@@ -1104,6 +1104,7 @@
 			if (this.dexConditionBox) return;
 			this.$el.toggleClass('dexshowedits', !!Storage.prefs('dexshowedits'));
 			var $page = this.$('.dexmonpage');
+			$page.find('.dexproblem').text(this.dexFailed[this.dexEffect ? 'effects:' + this.dexEffect.table + ':' + this.dexEffect.id : 'pokemon:' + (this.dexSpecies || {}).id] || '');
 			$page.find('.dexedited').removeClass('dexedited');
 			this.markDexConditionEdits();
 			var room = this;
@@ -1343,7 +1344,7 @@
 			};
 		},
 		copyDexPokemon: function (value, button) {
-			if (this.dexDraft) return this.leaveDex(button, function () { this.copyDexPokemon(value, button); });
+			if (this.dexUnsent().length) return this.leaveDex(button, function () { this.copyDexPokemon(value, button); });
 			var species = this.dexView.dex.species.get(value || this.dexSpecies.name);
 			var line = evoParent(this.dexView, species) || (species.evos || []).some(function (evo) { return this.dexView.species[toID(evo)]; }, this);
 			app.addPopup(DexCopyPopup, { room: this, kind: 'pokemon', name: species.name, line: !!line, sourceEl: button });
@@ -1608,7 +1609,9 @@
 				edit.gender = gender || null;
 				if (!gender) edit.genderRatio = { M: male, F: Math.round((1 - male) * 1000) / 1000 };
 			} else if (['weightkg', 'heightm', 'evoLevel'].includes(key)) {
-				edit[key] = value ? Number(value) : null;
+				var range = { weightkg: [0, 10000], heightm: [0.01, 200], evoLevel: [1, 100] }[key];
+				var number = Math.min(range[1], Math.max(range[0], Number(value) || 0));
+				edit[key] = value ? (key === 'evoLevel' ? Math.round(number) : number) : null;
 			} else if (['eggGroups', 'tags'].includes(key)) {
 				edit[key] = value ? listValue(value) : key === 'eggGroups' ? [] : null;
 			} else {
