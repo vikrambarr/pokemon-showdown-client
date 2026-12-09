@@ -134,9 +134,27 @@
 		$.each(Storage.teams || [], function (i, team) { needFormat(team.format); });
 	}
 
-	Storage.whenPrefsLoaded(function () {
-		if (Storage.prefs('bwgfx') === undefined) Storage.prefs('bwgfx', true);
-	});
+	var triedDexes = {};
+
+	function starredDex(summary) {
+		var starred = Storage.prefs('starreddexes') || {};
+		return summary.id in starred ? !!starred[summary.id] : !!summary.official || !!summary.owner && canEdit(summary);
+	}
+
+	function starDex(summary, starred) {
+		var dexes = Storage.prefs('starreddexes') || {};
+		dexes[summary.id] = starred;
+		Storage.prefs('starreddexes', dexes);
+	}
+
+	function needStarredDexes() {
+		if (!DexViews.list.length) return;
+		$.each(Storage.prefs('starreddexes') || {}, function (dexid, starred) {
+			if (!starred || triedDexes[dexid] || inList(dexid) || /^gen/.test(dexid)) return;
+			triedDexes[dexid] = 1;
+			DexViews.query(dexid).then(DexViews.know, function () {});
+		});
+	}
 
 	function lastMatch(patterns, name) {
 		for (var i = patterns.length - 1; i >= 0; i--) {
@@ -169,6 +187,7 @@
 		DexViews.formats = {};
 		for (var i = 0; i < DexViews.list.length; i++) {
 			var summary = DexViews.list[i];
+			if (/^gen/.test(summary.id)) continue;
 			summary.gen = DexViews.genOf(summary.mod);
 			summary.formats.sort(compareFormats);
 			for (var j = 0; j < summary.formats.length; j++) {
@@ -176,7 +195,7 @@
 				var view = DexViews.views[summary.hash];
 				var format = new window.BattleFormat(data.name, {
 					name: data.name, section: summary.name, column: column + 1, team: null,
-					searchShow: false, challengeShow: true, tournamentShow: true, rated: false,
+					searchShow: !!data.ladder, challengeShow: true, tournamentShow: true, rated: !!data.ladder,
 					isTeambuilderFormat: data.name.slice(-11) !== 'Custom Game', teambuilderFormat: '',
 					gen: summary.gen, mod: view ? view.modid : 'gen' + summary.gen, dexid: summary.id,
 					isChampions: /^champions/.test(data.mod), teambuilderLevel: /^champions/.test(data.mod) ? 50 : null
@@ -345,6 +364,7 @@
 			});
 			addFormats();
 			needTeamFormats();
+			needStarredDexes();
 			var changed = {};
 			$.each(DexViews.list, function (i, summary) {
 				var old = previous[summary.id];
@@ -402,7 +422,7 @@
 			app.addPopup(Popup, { htmlMessage: data.error ? BattleLog.escapeHTML(data.error) : BattleLog.sanitizeHTML(data.html) });
 			app.send('/crq dexes');
 		});
-		$.each(['dex', 'dexsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexupload', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors'], function (i, cmd) {
+		$.each(['dex', 'dexsearch', 'dexformatsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors'], function (i, cmd) {
 			app.on('response:' + cmd, function (data) {
 				answer(cmd, data);
 			});
@@ -1125,6 +1145,185 @@
 			'<button class="closebutton" name="closeRoom" value="' + room.id + '" aria-label="Close"><i class="fa fa-times-circle"></i></button></li>';
 	};
 
+	var initializeFormats = FormatPopup.prototype.initialize;
+	FormatPopup.prototype.initialize = function () {
+		initializeFormats.apply(this, arguments);
+		this.$('input[name=search]').attr('type', 'search');
+	};
+	FormatPopup.prototype.events['input input[name=search]'] = 'updateSearch';
+
+	var shouldDisplayFormat = FormatPopup.prototype.shouldDisplayFormat;
+	FormatPopup.prototype.shouldDisplayFormat = function (format) {
+		if (!shouldDisplayFormat.apply(this, arguments)) return false;
+		if (toID(this.search)) return true;
+		var summary = formatDex(format.id);
+		var gen = /^gen\d/.exec(format.id);
+		return summary ? starredDex(summary) : !gen || starredDex({ id: gen[0] });
+	};
+
+	function foundFormats(popup) {
+		var query = toID(popup.search);
+		if (!query || popup.data.dexid || !popup.found || popup.found.query !== query) return [];
+		return popup.found.formats.filter(function (format) {
+			if (BattleFormats[format.id]) return false;
+			if (popup.selectType === 'search') return !!format.ladder;
+			if (popup.selectType === 'teambuilder') return format.name.slice(-11) !== 'Custom Game';
+			return true;
+		});
+	}
+
+	function starHTML(summary) {
+		var starred = starredDex(summary);
+		return '<i class="fa fa-star' + (starred ? '' : ' subtle') + '" data-star="' + BattleLog.escapeHTML(summary.id) + '" style="float: right;' +
+			(starred ? ' color: #FFD700; text-shadow: 0 0 1px #000;' : '') + '"></i>';
+	}
+
+	function sectionHTML(name, summary) {
+		return '<summary><strong style="color: #579">' + BattleLog.escapeHTML(name) + '</strong>' + (summary ? starHTML(summary) : '') + '</summary>';
+	}
+
+	function formatRowHTML(popup, id, name) {
+		return '<li><button name="selectFormat" value="' + BattleLog.escapeHTML(id) + '" class="option' + (popup.data.format === id ? ' cur' : '') + '">' + BattleLog.escapeHTML(name) + '</button></li>';
+	}
+
+	function formatRoom(popup, whole) {
+		var el = popup.el;
+		var width = $(window).width();
+		var height = $(window).height();
+		if (whole) return [width - 50, Math.max(120, height - 70)];
+		if ($.contains(document.documentElement, el)) {
+			if (!popup.home) popup.home = { top: el.style.top, bottom: el.style.bottom, left: el.style.left, right: el.style.right };
+			$(el).css(popup.home);
+			var rect = el.getBoundingClientRect();
+			return [(el.style.right ? rect.right : width - rect.left) - 40, Math.max(120, (el.style.bottom ? rect.bottom : height - rect.top) - 60)];
+		}
+		var offset = popup.sourceEl.offset();
+		return [width - 50, Math.max(120, Math.max(height - offset.top - popup.sourceEl.outerHeight(), offset.top) - 60)];
+	}
+
+	function formatColumns(room, lines) {
+		var columns = Math.ceil(lines / Math.max(5, Math.floor((room[1] - 20) / 21)));
+		return Math.max(1, Math.min(columns, Math.floor(room[0] / 214)));
+	}
+
+	var updateFormats = FormatPopup.prototype.update;
+	FormatPopup.prototype.update = function () {
+		updateFormats.apply(this, arguments);
+		var rect = this.el.getBoundingClientRect();
+		var width = $(window).width();
+		var height = $(window).height();
+		if (rect.bottom > height - 5 || rect.top < 0) this.$el.css({ top: Math.max(0, height - rect.height - 5), bottom: 'auto' });
+		if (rect.right > width - 5 || rect.left < 0) this.$el.css({ left: Math.max(0, width - rect.width - 10), right: 'auto' });
+	};
+
+	FormatPopup.prototype.renderFormats = function () {
+		var popup = this;
+		var query = toID(this.search);
+		var buf = '';
+		if (!this.closed) this.closed = {};
+		var lines = 0;
+		if (this.selectType === 'watch' && !query) {
+			buf += '<li><button name="selectFormat" value="" class="option' + (this.data.format === '' ? ' cur' : '') + '">(All formats)</button></li>';
+			lines++;
+		}
+		var groups = [];
+		var keyed = {};
+		var group = function (key, name, summary, order) {
+			if (!keyed[key]) groups.push(keyed[key] = { name: name, summary: summary, order: order, rows: [] });
+			return keyed[key];
+		};
+		for (var id in BattleFormats) {
+			var format = BattleFormats[id];
+			if (!this.shouldDisplayFormat(format) || query && !format.id.includes(query)) continue;
+			var summary = formatDex(id);
+			var gen = !summary && /^gen(\d)/.exec(id);
+			var rows = summary ? group(summary.id, summary.name, summary, 0).rows : gen ? group('gen' + gen[1], 'Gen ' + gen[1], { id: 'gen' + gen[1] }, 100 - gen[1]).rows : group('', 'Other', null, 200).rows;
+			rows.push([id, BattleLog.formatName(id)]);
+		}
+		$.each(foundFormats(this), function (i, found) {
+			group(found.dexid, found.dex, { id: found.dexid }, 1).rows.push([found.id, found.name]);
+		});
+		groups.sort(function (a, b) { return a.order - b.order; });
+		$.each(groups, function (i, each) {
+			var open = query ? !popup.closed[each.name] : popup.open[each.name];
+			var prefix = '[' + each.name + '] ';
+			buf += '<p><details' + (open ? ' open' : '') + ' section="' + BattleLog.escapeHTML(each.name) + '">' + sectionHTML(each.name, !popup.data.dexid && each.summary);
+			$.each(each.rows, function (j, row) {
+				buf += formatRowHTML(popup, row[0], row[1].indexOf(prefix) ? row[1] : row[1].slice(prefix.length));
+			});
+			buf += '</details></p>';
+			lines += 1.5 + (open ? each.rows.length : 0);
+		});
+		if (!buf) return '<ul class="popupmenu"><em>No formats found</em></ul>';
+		var room = formatRoom(this);
+		var columns = formatColumns(room, lines);
+		if (columns * Math.floor((room[1] - 20) / 21) < lines) {
+			room = formatRoom(this, true);
+			columns = formatColumns(room, lines);
+		}
+		var scroll = columns * Math.floor((room[1] - 20) / 21) < lines ? ' style="max-height:' + room[1] + 'px;overflow-y:scroll"' : '';
+		return '<div' + scroll + '><ul class="popupmenu formatcolumns" style="column-count:' + columns + ';width:' + (columns * 214 - 5) + 'px">' + buf + '</ul></div>';
+	};
+
+	FormatPopup.prototype.updateOpen = function (ev) {
+		if (!$(ev.target).closest('summary').length) return;
+		ev.preventDefault();
+		var section = $(ev.currentTarget).attr('section');
+		if (toID(this.search)) {
+			this.closed[section] = ev.currentTarget.open;
+		} else {
+			this.open[section] = !ev.currentTarget.open;
+			Storage.prefs('openformats', this.open);
+		}
+		this.update();
+	};
+
+	var updateStar = FormatPopup.prototype.updateStar;
+	FormatPopup.prototype.updateStar = function (ev) {
+		var id = $(ev.target).attr('data-star');
+		if (!id) return updateStar.apply(this, arguments);
+		ev.preventDefault();
+		ev.stopPropagation();
+		var popup = this;
+		var summary = DexViews.list.filter(function (other) { return other.id === id; })[0] || { id: id };
+		starDex(summary, !starredDex(summary));
+		if (!/^gen/.test(id) && !inList(id)) {
+			DexViews.query(id).then(function (data) {
+				DexViews.know(data);
+				popup.update();
+			}, function () {});
+		}
+		this.update();
+	};
+
+	var updateSearch = FormatPopup.prototype.updateSearch;
+	FormatPopup.prototype.updateSearch = function () {
+		updateSearch.apply(this, arguments);
+		var popup = this;
+		var query = toID(this.search);
+		clearTimeout(this.findTimer);
+		if (!query || this.data.dexid || this.found && this.found.query === query) return;
+		this.findTimer = setTimeout(function () {
+			request('dexformatsearch', query).then(function (data) {
+				if (toID(popup.search) !== query) return;
+				popup.found = { query: query, formats: data.formats };
+				popup.update();
+			}, function () {});
+		}, 300);
+	};
+
+	var selectFormat = FormatPopup.prototype.selectFormat;
+	FormatPopup.prototype.selectFormat = function (format) {
+		var popup = this;
+		var args = arguments;
+		var found = !BattleFormats[format] && foundFormats(this).filter(function (each) { return each.id === format; })[0];
+		if (!found) return selectFormat.apply(this, args);
+		DexViews.query(found.dexid).then(function (summary) {
+			DexViews.know(summary);
+			selectFormat.apply(popup, args);
+		}, function () {});
+	};
+
 	var tryJoinRoom = window.App.prototype.tryJoinRoom;
 	window.App.prototype.tryJoinRoom = function (id) {
 		if (id === 'dexbuilder') {
@@ -1167,7 +1366,7 @@
 	}
 
 	DexViews.ui = {
-		request: request, compareFormats: compareFormats, openDexPage: openDexPage, DexConfirmPopup: DexConfirmPopup,
+		request: request, starredDex: starredDex, starDex: starDex, compareFormats: compareFormats, openDexPage: openDexPage, DexConfirmPopup: DexConfirmPopup,
 		dexSearchPane: dexSearchPane, canEdit: canEdit, viewSearch: viewSearch, panelSearch: panelSearch, rowClasses: rowClasses, selectable: selectable,
 		EFFECT_KINDS: EFFECT_KINDS, ENTRY_TABLES: ENTRY_TABLES, GETTERS: GETTERS, dexEntryResults: dexEntryResults, chartHTML: chartHTML, chartRowHTML: chartRowHTML, sentenceRowHTML: sentenceRowHTML,
 		dropEmptyHeaders: dropEmptyHeaders, shownInDex: shownInDex, learnRows: learnRows, showSaveProblems: showSaveProblems, listDexes: listDexes, dexLink: dexLink, dexidOf: dexidOf, dexRoom: dexRoom, setTierStyle: setTierStyle, searchView: searchView, tierHeader: tierHeader, changedValue: changedValue

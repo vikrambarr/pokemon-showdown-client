@@ -216,6 +216,7 @@
 			var locked = this.isOwner() ? '' : ' disabled';
 			var buf = '<form class="dexsettings">';
 			buf += '<p><label class="label">Name:<br /><input type="text" class="textbox" name="name" value="' + BattleLog.escapeHTML(summary.name) + '" size="24" maxlength="40"' + locked + ' /></label></p>';
+			if (summary.formats.some(function (format) { return format.ladder; })) buf += '<p><small>Renaming a dex starts its ladders over.</small></p>';
 			buf += '<p><label class="checkbox"><input type="checkbox" name="private"' + (summary.visibility === 'private' ? ' checked' : '') + locked + ' /> Private (only people with the link)</label></p>';
 			buf += '<p class="dexlink">' + this.linkHTML() + '</p>';
 			buf += '<p><span class="label">World:</span><span class="dexworld">' + this.worldHTML() + '</span></p>';
@@ -429,23 +430,12 @@
 	}
 
 	function uploadSprite(room, name, kind, file) {
-		room.setSaveState('saving');
 		(room.dexSummary.official && kind !== 'type' ? Promise.resolve(file) : shrinkSprite(file, kind)).then(function (shrunk) {
-			file = shrunk;
-			return DexViews.ui.request('dexupload', room.dexid + ', ' + name + ', ' + kind);
-		}).then(function (data) {
-			return new Promise(function (resolve) {
-				$.ajax({ url: data.url, method: 'POST', data: file, processData: false, contentType: file.type, dataType: 'json' }).done(resolve).fail(function (xhr) {
-					resolve(xhr.responseJSON || { error: "The upload didn't work." });
-				});
-			});
-		}).then(function (result) {
-			room.setSaveState(result.error ? 'failed' : 'saved');
-			if (result.error) app.addPopup(Popup, { message: result.error });
-			app.send('/crq dexes');
-		}, function (err) {
-			room.setSaveState('failed');
-			app.addPopup(Popup, { message: err.message });
+			var reader = new FileReader();
+			reader.onload = function () {
+				room.editDex({ sprite: { name: name, kind: kind, image: reader.result } });
+			};
+			reader.readAsDataURL(shrunk);
 		});
 	}
 
@@ -473,7 +463,7 @@
 			creditStates[uploadid] = DexViews.ui.request('dexcredits', uploadid).then(function (data) {
 				return { list: data.credits[uploadid] || [], editable: !!data.editable[uploadid], account: data.account || '' };
 			});
-			creditStates[uploadid].catch(function () { delete creditStates[uploadid]; });
+			creditStates[uploadid].then(null, function () { delete creditStates[uploadid]; });
 		}
 		return creditStates[uploadid];
 	}
@@ -1305,7 +1295,8 @@
 			var width = this.dexScrollerWidth();
 			if (!width) return;
 			var bleed = parseFloat(this.dexScroller().css('padding-left'));
-			this.dexListZoom = width < 640 ? (width + bleed) / 640 : 1;
+			var fullWidth = this.dexScroller()[0].offsetWidth;
+			this.dexListZoom = fullWidth < 640 ? fullWidth / 640 : 1;
 			this.dexFormatZoom = width < 670 ? (width + bleed) / 670 : 1;
 			var observer = this.dexScaleObserver || (this.dexScaleObserver = new ResizeObserver(function (entries) {
 				for (var i = 0; i < entries.length; i++) {
@@ -1845,11 +1836,17 @@
 			var next = this.dexInFlight = this.dexEdits.shift() || null;
 			if (!next) return;
 			this.setSaveState('saving');
-			var message = '/crq dexedit ' + next.dexid + ', ' + JSON.stringify(next.edit);
+			var json = JSON.stringify(next.edit);
 			var limit = app.user.get('registered') ? 2 * 1024 * 1024 : 100 * 1024;
-			if (message.length < limit) return app.send(message);
-			this.answerDexEdit({ error: "This is too much to save at once (" + Math.ceil(message.length / 1024) + " KB of " + limit / 1024 + " KB" +
-				(app.user.get('registered') ? "" : "; log in to save up to 2048 KB") + "). Save fewer changes at a time." });
+			if (json.length >= limit) {
+				return this.answerDexEdit({ error: "This is too much to save at once (" + Math.ceil(json.length / 1024) + " KB of " + limit / 1024 + " KB" +
+					(app.user.get('registered') ? "" : "; log in to save up to 2048 KB") + "). Save fewer changes at a time." });
+			}
+			for (var cut; json.length > 90 * 1024; json = json.slice(cut)) {
+				for (cut = 90 * 1024; /\s/.test(json.charAt(cut - 1) + json.charAt(cut)); cut--);
+				app.send('/crq dexpart ' + json.slice(0, cut));
+			}
+			app.send('/crq dexedit ' + next.dexid + ', ' + json);
 		},
 		answerDexEdit: function (data) {
 			var sent = this.dexInFlight;
@@ -1984,11 +1981,27 @@
 			var buf = this.dexEditable ? '<button class="button dexmenu" name="openDexSettings" title="Dex settings"><i class="fa fa-ellipsis-h"></i></button>' +
 				'<h2 class="dexheading">' + this.dexHeadingHTML() + '</h2>' : '<h2>' + BattleLog.escapeHTML(summary.name) + '</h2>';
 			if (summary.description) buf += '<p>' + BattleLog.escapeHTML(summary.description).replace(/\n/g, '<br />') + '</p>';
-			if (!summary.owner) return buf + '<p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button></p>';
+			if (!summary.owner) return buf + '<p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button> ' + this.dexStarHTML(summary) + this.dexPlayHTML(summary) + '</p>';
 			buf += '<p><strong>Made by:</strong> ' + BattleLog.escapeHTML(summary.owner);
 			if (summary.editors && summary.editors.length) buf += '<br /><strong>Edited by:</strong> ' + BattleLog.escapeHTML(summary.editors.join(', '));
 			buf += '<br /><strong>World:</strong> ' + BattleLog.escapeHTML(summary.base) + ' (Gen ' + DexViews.genOf(summary.mod) + ')';
-			return buf + '</p><p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button></p>';
+			return buf + '</p><p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button> ' + this.dexStarHTML(summary) + this.dexPlayHTML(summary) + '</p>';
+		},
+		dexStarHTML: function (summary) {
+			var starred = DexViews.ui.starredDex(summary);
+			return '<button class="button" name="starDex" title="Starred dexes show their formats in your format lists">' +
+				'<i class="fa fa-star' + (starred ? '" style="color: #FFD700; text-shadow: 0 0 1px #000;' : ' subtle') + '"></i> ' + (starred ? 'Starred' : 'Star') + '</button>';
+		},
+		dexPlayHTML: function (summary) {
+			if (!summary.formats.length) return '';
+			return (summary.formats.some(function (format) { return format.ladder; }) ? ' <button class="button" name="ladderDexFormat"><i class="fa fa-trophy"></i> Ladder</button>' : '') +
+				' <button class="button" name="challengeDexFormat"><i class="fa fa-user"></i> Challenge</button>' +
+				' <button class="button" name="buildDexFormat"><i class="fa fa-pencil"></i> Teambuilder</button>';
+		},
+		starDex: function (value, button) {
+			var summary = this.dexSummary;
+			DexViews.ui.starDex(summary, !DexViews.ui.starredDex(summary));
+			$(button).replaceWith(this.dexStarHTML(summary));
 		},
 		dexTabsHTML: function (summary) {
 			var cur = String(this.dexTab || 0);

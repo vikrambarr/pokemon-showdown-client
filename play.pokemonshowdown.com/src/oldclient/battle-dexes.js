@@ -584,7 +584,12 @@
 		$('<style>').text(
 			'img[src*="#flip"] { transform: scaleX(-1); }\n' +
 			'.statbar span.frb { padding: 1px 2px; border: 0; border-radius: 3px; background: #009AA4; color: #FFFFFF; }\n' +
-			'.battle .frbresult strong { color: #FFFFFF; background: #009AA4; }\n'
+			'.battle .frbresult strong { color: #FFFFFF; background: #009AA4; }\n' +
+			'.status.frb { background: #009AA4; }\n' +
+			'.newmoonweather { background: #594276 url(' + Dex.resourcePrefix + 'fx/weather-newmoon.png) no-repeat scroll left top; color: #5a365b; }\n' +
+			'.thunderstormweather { background: #594276 url(' + Dex.resourcePrefix + 'fx/weather-thunderstorm.png) no-repeat scroll left top; color: #5a365b; }\n' +
+			'.falloutweather { background: #594276 url(' + Dex.resourcePrefix + 'fx/weather-fallout.png) no-repeat scroll left top; color: #5a365b; }\n' +
+			'.stickyterrainweather { background: #82448a url(' + Dex.resourcePrefix + 'fx/weather-stickyterrain.png) no-repeat scroll left top; color: #6c2d6e; }\n'
 		).appendTo('head');
 	});
 

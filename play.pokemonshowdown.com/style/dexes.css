@@ -74,6 +74,7 @@
 }
 .dexbuildersub {
 	padding: 0 0 5px 8px;
+	overflow-x: hidden;
 }
 .dexpokemon .result a,
 .dextabempty .result a,
@@ -340,7 +341,11 @@
 .dexsavestate {
 	font-size: 9pt;
 	font-weight: normal;
+	vertical-align: 3px;
 	color: var(--dexmuted);
+}
+.utilichart .typecol:has(img:nth-child(3)) {
+	padding-top: 0;
 }
 .utilichart .result a.dexfailed {
 	box-shadow: inset 3px 0 0 #D9534F;
@@ -1331,25 +1336,6 @@
 .backdrop {
 	image-rendering: pixelated;
 }
-.newmoonweather {
-	background: #594276 url(../fx/weather-newmoon.png) no-repeat scroll left top;
-	color: #5a365b;
-}
-.thunderstormweather {
-	background: #594276 url(../fx/weather-thunderstorm.png) no-repeat scroll left top;
-	color: #5a365b;
-}
-.falloutweather {
-	background: #594276 url(../fx/weather-fallout.png) no-repeat scroll left top;
-	color: #5a365b;
-}
-.stickyterrainweather {
-	background: #82448a url(../fx/weather-stickyterrain.png) no-repeat scroll left top;
-	color: #6c2d6e;
-}
-.status.frb {
-	background: #009AA4;
-}
 .roomcounters .usercount,
 .roomcounters button:hover .usercount {
 	background: url(https://play.pokemonshowdown.com/sprites/gen5ani/jirachi.gif) center no-repeat;
@@ -1360,4 +1346,20 @@
 }
 .dexunused {
 	opacity: 0.5;
+}
+.formatcolumns {
+	column-gap: 5px;
+}
+.formatcolumns li {
+	break-inside: avoid;
+}
+.formatcolumns summary {
+	break-after: avoid;
+}
+.formatcolumns .option {
+	box-sizing: border-box;
+	width: 100%;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }

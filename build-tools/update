@@ -151,7 +151,11 @@ try {
 
 if (!compileOpts.ignore) {
 	compiledFiles += await compiler.compileToFile(
-		['play.pokemonshowdown.com/src/battle-animations.ts', 'play.pokemonshowdown.com/src/battle-animations-moves.ts'],
+		[
+			'play.pokemonshowdown.com/src/battle-animations.ts',
+			'play.pokemonshowdown.com/src/battle-animations-moves.ts',
+			'play.pokemonshowdown.com/src/battle-animations-fangames.ts',
+		],
 		'play.pokemonshowdown.com/data/graphics.js',
 		compileOpts
 	);

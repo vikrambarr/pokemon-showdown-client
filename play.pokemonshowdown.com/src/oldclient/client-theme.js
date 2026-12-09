@@ -1,17 +1,5 @@
 (function () {
 
-	function whenLoaded(globals, callback) {
-		var check = function () {
-			for (var i = 0; i < globals.length; i++) {
-				if (!window[globals[i]]) return false;
-			}
-			document.removeEventListener('load', check, true);
-			callback(window.jQuery);
-			return true;
-		};
-		if (!check()) document.addEventListener('load', check, true);
-	}
-
 	var MENU_BUTTONS = 9;
 
 	function hues(top, bottom, saturation) {
@@ -58,101 +46,98 @@
 		['super-sonic', "vs. Super Sonic", "Shadrow", 63016, 265390]
 	];
 
-	whenLoaded(['jQuery', 'Storage'], function ($) {
+	Storage.whenPrefsLoaded(function () {
+		if (Storage.prefs('bwgfx') === undefined) Storage.prefs('bwgfx', true);
+		if (Storage.prefs('theme') === undefined) Storage.prefs('theme', 'dark');
+	});
 
-		Storage.whenPrefsLoaded(function () {
-			if (Storage.prefs('bwgfx') === undefined) Storage.prefs('bwgfx', true);
-			if (Storage.prefs('theme') === undefined) Storage.prefs('theme', 'dark');
-		});
+	Storage.bg.MENU_BUTTONS = MENU_BUTTONS;
 
-		Storage.bg.MENU_BUTTONS = MENU_BUTTONS;
+	function credit(savedHues) {
+		var match = /client-bg-(\w+)\.jpg/.exec(document.body.style.background);
+		var bg = match && BACKGROUNDS[match[1]];
+		if (!bg) return false;
+		if (!savedHues) Storage.bg.loadHues(bg.hues);
+		$('.bgcredit').html(bg.attrib ? '<small style="display:block;padding-bottom:4px">' + bg.attrib + '</small>' : '');
+		return true;
+	}
 
-		function credit(savedHues) {
-			var match = /client-bg-(\w+)\.jpg/.exec(document.body.style.background);
-			var bg = match && BACKGROUNDS[match[1]];
-			if (!bg) return false;
-			if (!savedHues) Storage.bg.loadHues(bg.hues);
-			$('.bgcredit').html(bg.attrib ? '<small style="display:block;padding-bottom:4px">' + bg.attrib + '</small>' : '');
-			return true;
-		}
-
-		var load = Storage.bg.load;
-		Storage.bg.load = function (bgUrl, bgid, savedHues) {
-			var loaded = load.apply(this, arguments);
-			return credit(savedHues) || loaded;
-		};
+	var load = Storage.bg.load;
+	Storage.bg.load = function (bgUrl, bgid, savedHues) {
+		var ids = Object.keys(BACKGROUNDS);
+		var random = !bgid && location.host === Config.routes.client && ids[Math.floor(Math.random() * ids.length)];
+		var loaded = random ? load.call(this, Dex.resourcePrefix + 'fx/client-bg-' + random + '.jpg', random, savedHues) : load.apply(this, arguments);
+		if (random) this.id = '';
+		return credit(savedHues) || loaded;
+	};
+	if (Storage.bg.id) {
 		var saved = [];
 		try {
 			saved = (localStorage.getItem('showdown_bg') || '').split('\n');
 		} catch (e) {}
 		credit(saved.length >= 7);
-	});
+	} else {
+		Storage.bg.load();
+	}
 
-	whenLoaded(['jQuery', 'App', 'CustomBackgroundPopup'], function ($) {
+	window.App.prototype.updateTitle = function (room) {
+		document.title = room.title ? room.title + " - Pokéathlon!" : "Pokéathlon!";
+	};
 
-		window.App.prototype.updateTitle = function (room) {
-			document.title = room.title ? room.title + " - Pokéathlon!" : "Pokéathlon!";
-		};
-
-		var initialize = CustomBackgroundPopup.prototype.initialize;
-		CustomBackgroundPopup.prototype.initialize = function () {
-			initialize.apply(this, arguments);
-			var buf = '';
-			for (var id in BACKGROUNDS) {
-				this.$('button[value=' + id + ']').remove();
-				buf += '<button name="setBg" value="' + id + '" class="option' + (Storage.bg.id === id ? ' cur' : '') + '"><span class="bg" style="background-position:0 -' + (90 * BACKGROUNDS[id].row) + 'px"></span>' + BACKGROUNDS[id].name + '</button>';
-			}
-			this.$('.bglist').eq(1).prepend(buf);
-		};
-	});
-
-	whenLoaded(['jQuery', 'Battle', 'BattleScene', 'BattleSound', 'PokemonSprite'], function ($) {
-
-		function isMariomon(scene) {
-			var view = scene.battle.dex.dexView;
-			return !!view && /mariomon/.test(view.mod);
+	var initialize = CustomBackgroundPopup.prototype.initialize;
+	CustomBackgroundPopup.prototype.initialize = function () {
+		initialize.apply(this, arguments);
+		var buf = '';
+		for (var id in BACKGROUNDS) {
+			this.$('button[value=' + id + ']').remove();
+			buf += '<button name="setBg" value="' + id + '" class="option' + (Storage.bg.id === id ? ' cur' : '') + '"><span class="bg" style="background-position:0 -' + (90 * BACKGROUNDS[id].row) + 'px"></span>' + BACKGROUNDS[id].name + '</button>';
 		}
+		this.$('.bglist').eq(1).prepend(buf);
+	};
 
-		var updateGen = window.BattleScene.prototype.updateGen;
-		window.BattleScene.prototype.updateGen = function () {
-			updateGen.apply(this, arguments);
-			var bg = this.backdropImage;
-			if (isMariomon(this)) {
-				bg = 'fx/backdrops/bg-' + BACKDROPS[this.numericId % BACKDROPS.length] + '.png';
-			} else if (bg.indexOf('sprites/gen6bgs/') === 0) {
-				bg = 'fx/' + BattleBackdropsFive[this.numericId % BattleBackdropsFive.length];
-			}
-			if (bg === this.backdropImage) return;
-			this.backdropImage = bg;
-			if (this.$bg) this.$bg.css('background-image', 'url(' + Dex.resourcePrefix + bg + ')');
-		};
+	function isMariomon(scene) {
+		var view = scene.battle.dex.dexView;
+		return !!view && /mariomon/.test(view.mod);
+	}
 
-		var rollBgm = window.BattleScene.prototype.rollBgm;
-		window.BattleScene.prototype.rollBgm = function () {
-			if (!isMariomon(this)) return rollBgm.apply(this, arguments);
-			var index = this.numericId % MUSIC.length;
-			if (this.bgmNum === 100 + index) return;
-			var track = MUSIC[index];
-			this.bgmNum = 100 + index;
-			this.bgm = BattleSound.loadBgm('fx/music/vs-' + track[0] + '.mp3', track[3], track[4], this.bgm);
-			this.message('♫ <i>' + BattleLog.escapeHTML(track[1]) + '</i> - <b>' + track[2] + '</b> ♫');
-			this.updateBgm();
-		};
+	var updateGen = window.BattleScene.prototype.updateGen;
+	window.BattleScene.prototype.updateGen = function () {
+		updateGen.apply(this, arguments);
+		var bg = this.backdropImage;
+		if (isMariomon(this)) {
+			bg = 'fx/backdrops/bg-' + BACKDROPS[this.numericId % BACKDROPS.length] + '.png';
+		} else if (bg.indexOf('sprites/gen6bgs/') === 0) {
+			bg = 'fx/' + BattleBackdropsFive[this.numericId % BattleBackdropsFive.length];
+		}
+		if (bg === this.backdropImage) return;
+		this.backdropImage = bg;
+		if (this.$bg) this.$bg.css('background-image', 'url(' + Dex.resourcePrefix + bg + ')');
+	};
 
-		var runMajor = Battle.prototype.runMajor;
-		Battle.prototype.runMajor = function (args) {
-			runMajor.apply(this, arguments);
-			if (args[0] !== 'dex' || !this.dex.dexView) return;
-			this.scene.updateGen();
-			if (this.scene.bgm) this.scene.rollBgm();
-		};
+	var rollBgm = window.BattleScene.prototype.rollBgm;
+	window.BattleScene.prototype.rollBgm = function () {
+		if (!isMariomon(this)) return rollBgm.apply(this, arguments);
+		var index = this.numericId % MUSIC.length;
+		if (this.bgmNum === 100 + index) return;
+		var track = MUSIC[index];
+		this.bgmNum = 100 + index;
+		this.bgm = BattleSound.loadBgm('fx/music/vs-' + track[0] + '.mp3', track[3], track[4], this.bgm);
+		this.message('♫ <i>' + BattleLog.escapeHTML(track[1]) + '</i> - <b>' + track[2] + '</b> ♫');
+		this.updateBgm();
+	};
 
-		var getStatbarHTML = window.PokemonSprite.prototype.getStatbarHTML;
-		window.PokemonSprite.prototype.getStatbarHTML = function (pokemon) {
-			var buf = getStatbarHTML.apply(this, arguments);
-			if (!/, fusion: /.test(pokemon.details)) return buf;
-			return buf.replace('</strong>', ' <img src="' + Dex.fxPrefix + 'fused.png" alt="Fused" style="vertical-align:text-bottom;" height="16" width="16" /></strong>');
-		};
-	});
+	var runMajor = Battle.prototype.runMajor;
+	Battle.prototype.runMajor = function (args) {
+		runMajor.apply(this, arguments);
+		if (args[0] !== 'dex' || !this.dex.dexView) return;
+		this.scene.updateGen();
+		if (this.scene.bgm) this.scene.rollBgm();
+	};
 
+	var getStatbarHTML = window.PokemonSprite.prototype.getStatbarHTML;
+	window.PokemonSprite.prototype.getStatbarHTML = function (pokemon) {
+		var buf = getStatbarHTML.apply(this, arguments);
+		if (!/, fusion: /.test(pokemon.details)) return buf;
+		return buf.replace('</strong>', ' <img src="' + Dex.fxPrefix + 'fused.png" alt="Fused" style="vertical-align:text-bottom;" height="16" width="16" /></strong>');
+	};
 })();

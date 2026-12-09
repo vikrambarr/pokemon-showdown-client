@@ -18,7 +18,12 @@
 			FormatPopup.prototype.initialize.call(this, data);
 		},
 		updateOpen: function () {},
+		selectFormat: function (format) {
+			this.close();
+			this.onselect(format);
+		},
 		shouldDisplayFormat: function (format) {
+			if (this.data.filter && !format[this.data.filter]) return false;
 			if (this.data.formats) return !format.dexid && this.data.formats.includes(format.id);
 			return format.dexid === this.data.dexid;
 		}
@@ -75,6 +80,45 @@
 				});
 			} });
 		},
+		pickDexFormat: function (button, filter, callback) {
+			var formats = this.dexSummary.owner ? null : this.dexSummary.formats.map(function (each) { return each.id; });
+			app.addPopup(DexFormatPopup, { format: '', sourceEl: $(button), section: this.dexSummary.name, dexid: this.dexSummary.id, formats: formats, filter: filter, onselect: callback });
+		},
+		ladderDexFormat: function (value, button) {
+			this.pickDexFormat(button, 'searchShow', function (formatid) {
+				var menu = app.rooms[''];
+				menu.curTeamIndex = -1;
+				menu.$('.mainmenu button[name=format]').val(formatid);
+				menu.updateFormats();
+				app.focusRoom('');
+			});
+		},
+		challengeDexFormat: function (value, button) {
+			if (app.isDisconnected) {
+				app.addPopupMessage("You are offline.");
+				return;
+			}
+			this.pickDexFormat(button, 'challengeShow', function (formatid) {
+				app.addPopupPrompt("Username", "Challenge", function (target) {
+					if (!toID(target)) return;
+					var menu = app.rooms[''];
+					menu.curTeamIndex = -1;
+					app.focusRoom('');
+					menu.challenge(target);
+					menu.$('.pm-window-' + toID(target) + ' button[name=format]:not(.preselected)').val(formatid);
+					menu.updateFormats();
+				});
+			});
+		},
+		buildDexFormat: function (value, button) {
+			this.pickDexFormat(button, 'isTeambuilderFormat', function (formatid) {
+				app.joinRoom('teambuilder');
+				var teambuilder = app.rooms.teambuilder;
+				while (teambuilder.curTeam || teambuilder.exportMode) teambuilder.back();
+				teambuilder.curFolder = formatid;
+				teambuilder.update();
+			});
+		},
 		openDexFormat: function (formatid) {
 			this.dexFormat = formatid;
 			this.dexFormatId = formatid;
@@ -103,7 +147,6 @@
 			var buf = '<div class="pad" style="padding-top:0">';
 			buf += '<p><label class="label">Format:</label><button class="select formatselect" name="selectDexFormat" value="' + BattleLog.escapeHTML(details.id) + '">' + BattleLog.escapeFormat(details.id) + '</button></p>';
 			buf += '<div class="formatsettings"><p>';
-			buf += '<label class="label">Dex: <strong>' + BattleLog.escapeHTML(details.dex) + '</strong></label> ';
 			var mod = BattleLog.escapeHTML(details.mod);
 			buf += '<label class="label">Mod: ' + (this.dexEditable ? '<button class="select" name="selectDexMod">' + mod + '</button>' : '<strong>' + mod + '</strong>') + '</label> ';
 			var gameType = BattleLog.escapeHTML(FORMAT_GAME_TYPES[details.gameType] || details.gameType);
@@ -112,6 +155,7 @@
 				buf += '<p><label class="label">Name: <input type="text" class="textbox" name="formatname" value="' + BattleLog.escapeHTML(details.name) + '" size="20" maxlength="40" /></label> ' +
 					'<button class="button" name="newDexFormat"><i class="fa fa-plus"></i> New format</button> ' +
 					'<button class="button" name="deleteDexFormat"><i class="fa fa-trash"></i> Delete format</button></p>';
+				if (BattleFormats[details.id] && BattleFormats[details.id].searchShow) buf += '<p><small>Renaming a format starts its ladder over.</small></p>';
 			}
 			buf += '</div><ul class="dexformattabs">';
 			for (var j = 0; j < FORMAT_TABS.length; j++) {

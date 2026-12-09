@@ -1975,60 +1975,7 @@ const FangameMoveAnims: AnimTable = {
 };
 Object.assign(BattleMoveAnims, FangameMoveAnims);
 
-const FangameStatusAnims: AnimTable = {
-	frb: {
-		anim(scene, [attacker]) {
-			scene.showEffect('icicle', {
-				x: attacker.x - 30,
-				y: attacker.y,
-				z: attacker.z,
-				scale: 0.5,
-				opacity: 0.5,
-				time: 200,
-			}, {
-				scale: 0.9,
-				opacity: 0,
-				time: 600,
-			}, 'linear', 'fade');
-			scene.showEffect('icicle', {
-				x: attacker.x,
-				y: attacker.y - 30,
-				z: attacker.z,
-				scale: 0.5,
-				opacity: 0.5,
-				time: 300,
-			}, {
-				scale: 0.9,
-				opacity: 0,
-				time: 650,
-			}, 'linear', 'fade');
-			scene.showEffect('icicle', {
-				x: attacker.x + 15,
-				y: attacker.y,
-				z: attacker.z,
-				scale: 0.5,
-				opacity: 0.5,
-				time: 400,
-			}, {
-				scale: 0.9,
-				opacity: 0,
-				time: 700,
-			}, 'linear', 'fade');
-			scene.showEffect('wisp', {
-				x: attacker.x,
-				y: attacker.y,
-				z: attacker.z,
-				scale: 1,
-				opacity: 0.5,
-			}, {
-				scale: 3,
-				opacity: 0,
-				time: 600,
-			}, 'linear', 'fade');
-		},
-	},
-};
-Object.assign(BattleStatusAnims, FangameStatusAnims);
+BattleStatusAnims['frb'] = { anim: BattleStatusAnims['frz'].anim };
 
 BattleMoveAnims['boxin'] = { anim: BattleMoveAnims['block'].anim };
 BattleMoveAnims['runtimeexception'] = { anim: BattleMoveAnims['shiftgear'].anim };
@@ -2191,11 +2138,7 @@ BattleMoveAnims['fissionburst'] = {
 		BattleMoveAnims['explosion'].anim(scene, [attacker, defender]);
 	},
 };
-BattleMoveAnims['flameimpact'] = {
-	anim(scene, [attacker, defender]) {
-		BattleMoveAnims['flamecharge'].anim(scene, [attacker, defender]);
-	},
-};
+BattleMoveAnims['flameimpact'] = { anim: BattleMoveAnims['flamecharge'].anim };
 BattleMoveAnims['gammaray'] = {
 	anim(scene, [attacker, defender]) {
 		BattleMoveAnims['energyball'].anim(scene, [attacker, defender]);
@@ -2241,11 +2184,7 @@ BattleMoveAnims['nuclearwind'] = {
 	},
 };
 BattleMoveAnims['oceanswrath'] = { anim: BattleMoveAnims['originpulse'].anim };
-BattleMoveAnims['protonbeam'] = {
-	anim(scene, [attacker, defender]) {
-		BattleMoveAnims['hyperbeam'].anim(scene, [attacker, defender]);
-	},
-};
+BattleMoveAnims['protonbeam'] = { anim: BattleMoveAnims['hyperbeam'].anim };
 BattleMoveAnims['quantumleap'] = {
 	anim: BattleMoveAnims['dive'].anim,
 	prepareAnim: BattleMoveAnims['shadowforce'].prepareAnim,
