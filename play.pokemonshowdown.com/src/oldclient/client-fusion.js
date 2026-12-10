@@ -15,7 +15,6 @@
 
 	function fusedTypes(headTypes, bodyTypes) {
 		if (headTypes.length === 2 && headTypes.includes('Flying') && headTypes.includes('Normal')) headTypes = ['Flying'];
-		if (bodyTypes.length === 2 && bodyTypes.includes('Flying') && bodyTypes.includes('Normal')) bodyTypes = ['Flying'];
 		var types = [headTypes[0]];
 		var bonusType = bodyTypes[bodyTypes.length - 1];
 		if (!types.includes(bonusType)) types.push(bonusType);
@@ -33,8 +32,8 @@
 		var bst = 0;
 		for (var stat in species.baseStats) {
 			baseStats[stat] = STATS_FROM_HEAD[stat] ?
-				Math.floor(species.baseStats[stat] * 2 / 3 + body.baseStats[stat] / 3) :
-				Math.floor(species.baseStats[stat] / 3 + body.baseStats[stat] * 2 / 3);
+				Math.floor(species.baseStats[stat] * 2 / 3) + Math.floor(body.baseStats[stat] / 3) :
+				Math.floor(species.baseStats[stat] / 3) + Math.floor(body.baseStats[stat] * 2 / 3);
 			bst += baseStats[stat];
 		}
 		var fused = Object.create(species);
