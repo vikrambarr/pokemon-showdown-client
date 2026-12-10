@@ -477,9 +477,13 @@
 		app.on('init:formats', function () {
 			if (DexViews.list.length) {
 				addFormats();
+				if (app.rooms.rooms) app.rooms.rooms.updateDexSearch();
 			} else {
 				app.send('/crq dexes');
 			}
+		});
+		app.on('init:socketopened', function () {
+			app.send('/crq dexes');
 			needHome().then(function () {}, function () {});
 		});
 		if (window.BattleFormats) app.send('/crq dexes');
