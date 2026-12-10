@@ -85,39 +85,13 @@
 			app.addPopup(DexFormatPopup, { format: '', sourceEl: $(button), section: this.dexSummary.name, dexid: this.dexSummary.id, formats: formats, filter: filter, onselect: callback });
 		},
 		ladderDexFormat: function (value, button) {
-			this.pickDexFormat(button, 'searchShow', function (formatid) {
-				var menu = app.rooms[''];
-				menu.curTeamIndex = -1;
-				menu.$('.mainmenu button[name=format]').val(formatid);
-				menu.updateFormats();
-				app.focusRoom('');
-			});
+			this.pickDexFormat(button, 'searchShow', DexViews.ui.ladderFormat);
 		},
 		challengeDexFormat: function (value, button) {
-			if (app.isDisconnected) {
-				app.addPopupMessage("You are offline.");
-				return;
-			}
-			this.pickDexFormat(button, 'challengeShow', function (formatid) {
-				app.addPopupPrompt("Username", "Challenge", function (target) {
-					if (!toID(target)) return;
-					var menu = app.rooms[''];
-					menu.curTeamIndex = -1;
-					app.focusRoom('');
-					menu.challenge(target);
-					menu.$('.pm-window-' + toID(target) + ' button[name=format]:not(.preselected)').val(formatid);
-					menu.updateFormats();
-				});
-			});
+			this.pickDexFormat(button, 'challengeShow', DexViews.ui.challengeFormat);
 		},
 		buildDexFormat: function (value, button) {
-			this.pickDexFormat(button, 'isTeambuilderFormat', function (formatid) {
-				app.joinRoom('teambuilder');
-				var teambuilder = app.rooms.teambuilder;
-				while (teambuilder.curTeam || teambuilder.exportMode) teambuilder.back();
-				teambuilder.curFolder = formatid;
-				teambuilder.update();
-			});
+			this.pickDexFormat(button, 'isTeambuilderFormat', DexViews.ui.buildFormat);
 		},
 		openDexFormat: function (formatid) {
 			this.dexFormat = formatid;

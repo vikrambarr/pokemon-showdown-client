@@ -783,6 +783,10 @@
 			'input input[name=dexsearch]': 'updateDexSearch',
 			'submit form.dexsearch': 'submitDexSearch',
 			'click a[data-dex]': 'clickDex',
+			'click .dexcard .username': 'clickCardUser',
+			'click .dexcard': 'clickDexCard',
+			'mouseenter .dexcard': 'cycleDexCard',
+			'mouseleave .dexcard': 'stopDexCard',
 			'input input[name=pokemonsearch]': 'searchPokemon',
 			'keydown input[name=pokemonsearch]': 'searchPokemonKey',
 			'click .dexpokemon a[data-entry]': 'clickDexEntry',
@@ -1981,27 +1985,17 @@
 			var buf = this.dexEditable ? '<button class="button dexmenu" name="openDexSettings" title="Dex settings"><i class="fa fa-ellipsis-h"></i></button>' +
 				'<h2 class="dexheading">' + this.dexHeadingHTML() + '</h2>' : '<h2>' + BattleLog.escapeHTML(summary.name) + '</h2>';
 			if (summary.description) buf += '<p>' + BattleLog.escapeHTML(summary.description).replace(/\n/g, '<br />') + '</p>';
-			if (!summary.owner) return buf + '<p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button> ' + this.dexStarHTML(summary) + this.dexPlayHTML(summary) + '</p>';
+			if (!summary.owner) return buf + '<p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' + this.dexPlayHTML(summary) + '</p>';
 			buf += '<p><strong>Made by:</strong> ' + BattleLog.escapeHTML(summary.owner);
 			if (summary.editors && summary.editors.length) buf += '<br /><strong>Edited by:</strong> ' + BattleLog.escapeHTML(summary.editors.join(', '));
 			buf += '<br /><strong>World:</strong> ' + BattleLog.escapeHTML(summary.base) + ' (Gen ' + DexViews.genOf(summary.mod) + ')';
-			return buf + '</p><p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button> ' + this.dexStarHTML(summary) + this.dexPlayHTML(summary) + '</p>';
-		},
-		dexStarHTML: function (summary) {
-			var starred = DexViews.ui.starredDex(summary);
-			return '<button class="button" name="starDex" title="Starred dexes show their formats in your format lists">' +
-				'<i class="fa fa-star' + (starred ? '" style="color: #FFD700; text-shadow: 0 0 1px #000;' : ' subtle') + '"></i> ' + (starred ? 'Starred' : 'Star') + '</button>';
+			return buf + '</p><p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' + this.dexPlayHTML(summary) + '</p>';
 		},
 		dexPlayHTML: function (summary) {
 			if (!summary.formats.length) return '';
 			return (summary.formats.some(function (format) { return format.ladder; }) ? ' <button class="button" name="ladderDexFormat"><i class="fa fa-trophy"></i> Ladder</button>' : '') +
 				' <button class="button" name="challengeDexFormat"><i class="fa fa-user"></i> Challenge</button>' +
 				' <button class="button" name="buildDexFormat"><i class="fa fa-pencil"></i> Teambuilder</button>';
-		},
-		starDex: function (value, button) {
-			var summary = this.dexSummary;
-			DexViews.ui.starDex(summary, !DexViews.ui.starredDex(summary));
-			$(button).replaceWith(this.dexStarHTML(summary));
 		},
 		dexTabsHTML: function (summary) {
 			var cur = String(this.dexTab || 0);

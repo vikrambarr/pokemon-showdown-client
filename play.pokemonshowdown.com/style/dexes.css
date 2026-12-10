@@ -1353,13 +1353,100 @@
 .formatcolumns li {
 	break-inside: avoid;
 }
-.formatcolumns summary {
+.formatsection {
 	break-after: avoid;
+	padding: 4px 0 1px 4px;
+}
+.formatmore {
+	padding-top: 6px;
 }
 .formatcolumns .option {
 	box-sizing: border-box;
 	width: 100%;
+}
+.dexresults {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	align-items: start;
+}
+.dexresults h2, .dexresults > p {
+	grid-column: 1 / -1;
+}
+.dexcard {
+	margin: 2px 3px 4px 3px;
+	padding: 4px 6px;
+}
+.dexcard .picon {
+	float: left;
+	margin: 0 4px 0 -2px;
+}
+.dexcard p {
+	clear: left;
+	margin: 0 0 1px 0;
+	font-size: 9pt;
+}
+.dexcardcounts {
+	clear: left;
+	margin: 6px 0 5px 0;
+	padding: 0;
+	list-style: none;
+	font-size: 8pt;
+	line-height: 13px;
+}
+.dexcardcounts li {
+	display: flex;
+	align-items: center;
+}
+.dexcardkind {
+	flex: 1;
+}
+.dexcardchanges {
+	font-size: 7pt;
+}
+.dexcardtotal {
+	width: 32px;
+	text-align: right;
+}
+.dexcardnew {
+	color: #1A7F37;
+}
+.dexcardedited {
+	color: #9A6700;
+}
+.dexcardremoved {
+	color: #CF222E;
+}
+.dark .dexcardremoved {
+	color: #F85149;
+}
+.dark .dexcardnew {
+	color: #56D364;
+}
+.dark .dexcardedited {
+	color: #E3B341;
+}
+.dexcardby {
+	font-size: 9pt;
+}
+.dexcardname {
+	display: block;
 	overflow: hidden;
-	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+.dexcardformats {
+	float: right;
+	border: 0;
+	padding: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: bold;
+	text-decoration: underline;
+	text-shadow: inherit;
+	cursor: pointer;
+}
+.dexcardformats:disabled {
+	font-weight: normal;
+	text-decoration: none;
+	cursor: default;
 }

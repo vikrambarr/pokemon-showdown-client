@@ -19,6 +19,11 @@
 	var FORMAT_GROUPS = [/Doubles|VGC/, /Free-for-all|FFA|Multi/i, /Draft/, /Custom Game|\bCG$/];
 	var FORMAT_VARIANTS = [/Doubles|VGC/, /Free-for-all|FFA/i, /Multi/];
 
+	var MAX_RECENT_FORMATS = 5;
+	var MAX_POPULAR_FORMATS = 10;
+	var CARD_ICON_TIME = 120;
+	var FORMAT_LINE_LENGTH = 25;
+
 	var DexViews = window.DexViews;
 	var requests = {};
 	var preloaded = {};
@@ -134,26 +139,67 @@
 		$.each(Storage.teams || [], function (i, team) { needFormat(team.format); });
 	}
 
-	var triedDexes = {};
-
-	function starredDex(summary) {
-		var starred = Storage.prefs('starreddexes') || {};
-		return summary.id in starred ? !!starred[summary.id] : !!summary.official || !!summary.owner && canEdit(summary);
+	function needStarredFormats() {
+		if (!window.BattleFormats || !DexViews.list.length) return;
+		$.each(Storage.prefs('starredformats') || {}, needFormat);
+		$.each(Storage.prefs('recentformats') || [], function (i, format) { needFormat(format); });
 	}
 
-	function starDex(summary, starred) {
-		var dexes = Storage.prefs('starreddexes') || {};
-		dexes[summary.id] = starred;
-		Storage.prefs('starreddexes', dexes);
+	function playFormat(format) {
+		var formatid = toID((format || '').split('@@@')[0]);
+		if (!formatid) return;
+		var recent = (Storage.prefs('recentformats') || []).filter(function (other) { return other !== formatid; });
+		recent.unshift(formatid);
+		Storage.prefs('recentformats', recent.slice(0, MAX_RECENT_FORMATS));
 	}
 
-	function needStarredDexes() {
-		if (!DexViews.list.length) return;
-		$.each(Storage.prefs('starreddexes') || {}, function (dexid, starred) {
-			if (!starred || triedDexes[dexid] || inList(dexid) || /^gen/.test(dexid)) return;
-			triedDexes[dexid] = 1;
-			DexViews.query(dexid).then(DexViews.know, function () {});
+	function needHome() {
+		if (DexViews.home && Date.now() - DexViews.home.time < 60000) return $.Deferred().resolve(DexViews.home).promise();
+		return request('dexhome', '').then(function (data) {
+			data.time = Date.now();
+			DexViews.home = data;
+			return data;
 		});
+	}
+
+	function withDex(dexid, callback) {
+		if (!dexid || /^gen\d$/.test(dexid) || inList(dexid)) return callback();
+		DexViews.query(dexid).then(function (summary) {
+			DexViews.know(summary);
+			callback();
+		}, function () {});
+	}
+
+	function ladderFormat(formatid) {
+		var menu = app.rooms[''];
+		menu.curTeamIndex = -1;
+		menu.$('.mainmenu button[name=format]').val(formatid);
+		menu.updateFormats();
+		app.focusRoom('');
+	}
+
+	function challengeFormat(formatid) {
+		if (app.isDisconnected) {
+			app.addPopupMessage("You are offline.");
+			return;
+		}
+		app.addPopupPrompt("Username", "Challenge", function (target) {
+			if (!toID(target)) return;
+			var menu = app.rooms[''];
+			menu.curTeamIndex = -1;
+			app.focusRoom('');
+			menu.challenge(target);
+			menu.$('.pm-window-' + toID(target) + ' button[name=format]:not(.preselected)').val(formatid);
+			menu.updateFormats();
+		});
+	}
+
+	function buildFormat(formatid) {
+		app.joinRoom('teambuilder');
+		var teambuilder = app.rooms.teambuilder;
+		while (teambuilder.curTeam || teambuilder.exportMode) teambuilder.back();
+		teambuilder.curFolder = formatid;
+		teambuilder.update();
 	}
 
 	function lastMatch(patterns, name) {
@@ -364,7 +410,7 @@
 			});
 			addFormats();
 			needTeamFormats();
-			needStarredDexes();
+			needStarredFormats();
 			var changed = {};
 			$.each(DexViews.list, function (i, summary) {
 				var old = previous[summary.id];
@@ -422,7 +468,7 @@
 			app.addPopup(Popup, { htmlMessage: data.error ? BattleLog.escapeHTML(data.error) : BattleLog.sanitizeHTML(data.html) });
 			app.send('/crq dexes');
 		});
-		$.each(['dex', 'dexsearch', 'dexformatsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors'], function (i, cmd) {
+		$.each(['dex', 'dexsearch', 'dexhome', 'dexformatsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors'], function (i, cmd) {
 			app.on('response:' + cmd, function (data) {
 				answer(cmd, data);
 			});
@@ -1028,25 +1074,87 @@
 		});
 	}
 
-	function dexButton(summary) {
-		var details = '[Gen ' + DexViews.genOf(summary.mod) + '] ' + summary.species + ' Pok&eacute;mon';
-		if (summary.formats.length) details += ', ' + summary.formats.length + (summary.formats.length === 1 ? ' format' : ' formats');
-		return '<div><a href="' + app.root + dexLink(summary) + '" class="blocklink" data-dex="' + BattleLog.escapeHTML(summary.id) + '">' +
-			'<small>' + details + '<br /></small>' +
-			'<strong>' + BattleLog.escapeHTML(summary.name) + '</strong> by <strong>' + BattleLog.escapeHTML(summary.owner) + '</strong></a></div>';
+	var cards = {};
+
+	function iconStyle(icon) {
+		if (icon.indexOf('.') >= 0) return 'background:transparent url(' + Dex.resourcePrefix + 'sprites/custom/' + icon + ') no-repeat center / contain;image-rendering:pixelated';
+		return Object.getPrototypeOf(Dex).getPokemonIcon.call(Dex, icon);
+	}
+
+	function cardFormats(summary) {
+		var world = !summary.owner && /^gen\d$/.test(summary.id);
+		return summary.formats.map(function (each) {
+			var format = window.BattleFormats && BattleFormats[each.id];
+			return {
+				id: each.id, name: each.name, dexid: world ? '' : summary.id,
+				ladder: format ? !!format.searchShow : !!each.ladder, challenge: format ? !!format.challengeShow : true,
+				build: format ? !!format.isTeambuilderFormat : each.name.slice(-11) !== 'Custom Game'
+			};
+		}).filter(function (each) {
+			return !world || each.ladder || each.challenge;
+		});
+	}
+
+	function updatedText(time) {
+		var hours = Math.floor((Date.now() - time) / (60 * 60 * 1000));
+		if (hours < 1) return 'just now';
+		if (hours < 24) return hours + 'h ago';
+		if (hours < 30 * 24) return Math.floor(hours / 24) + 'd ago';
+		if (hours < 365 * 24) return Math.floor(hours / (30 * 24)) + 'mo ago';
+		return Math.floor(hours / (365 * 24)) + 'y ago';
+	}
+
+	function dexCard(summary) {
+		cards[summary.id] = summary;
+		var groups = (summary.icons || []).filter(function (group) { return group.length; });
+		var icon = groups.length ? groups[0][Math.floor(Math.random() * groups[0].length)] : '';
+		var formats = cardFormats(summary);
+		var editors = summary.editors || [];
+		return '<div class="blocklink dexcard" data-card="' + BattleLog.escapeHTML(summary.id) + '" title="' + BattleLog.escapeHTML(summary.description || '') + '">' +
+			'<span class="picon" data-icon="' + BattleLog.escapeHTML(icon) + '" style="' + iconStyle(icon) + '"></span>' +
+			'<a class="dexcardname" href="' + app.root + dexLink(summary) + '" data-dex="' + BattleLog.escapeHTML(summary.id) + '"><strong>' + BattleLog.escapeHTML(summary.name) + '</strong></a>' +
+			(summary.owner ? '<span class="dexcardby">by ' + DexViews.ui.usernameHTML(summary.owner) +
+				(editors.length ? ' <small title="Edited by ' + BattleLog.escapeHTML(editors.join(', ')) + '">+' + editors.length + '</small>' : '') + '</span>' : '<small>Main games</small>') +
+			'<ul class="dexcardcounts">' + (summary.counts || []).map(function (count) {
+				return '<li><span class="dexcardkind">' + count.name + '</span><span class="dexcardchanges">' + (count.custom ? '<span class="dexcardnew" title="New">+' + count.custom + '</span> ' : '') +
+					(count.modified ? '<span class="dexcardedited" title="Edited">~' + count.modified + '</span> ' : '') +
+					(count.removed ? '<span class="dexcardremoved" title="Removed">&minus;' + count.removed + '</span>' : '') +
+					'</span><span class="dexcardtotal">' + count.total + '</span></li>';
+			}).join('') + '</ul>' +
+			'<p><button class="dexcardformats" name="openCardFormats"' + (formats.length ? '' : ' disabled') + '>' + formats.length + (formats.length === 1 ? ' format' : ' formats') + ' <i class="fa fa-caret-right"></i></button>' +
+			(summary.updated ? '<small title="Last updated ' + new Date(summary.updated).toLocaleDateString() + '">Updated ' + updatedText(summary.updated) + '</small>' : '&nbsp;') + '</p></div>';
 	}
 
 	function dexSection(title, list) {
 		if (!list.length) return '';
-		return '<h2 class="rooms-chatrooms">' + BattleLog.escapeHTML(title) + '</h2>' + list.map(dexButton).join('');
+		return '<h2 class="rooms-chatrooms">' + BattleLog.escapeHTML(title) + '</h2>' + list.map(dexCard).join('');
 	}
+
+	var CardFormatPopup = Popup.extend({
+		initialize: function (data) {
+			var format = this.format = data.format;
+			this.$el.html('<ul class="popupmenu">' +
+				(format.ladder ? '<li><button class="option" name="pick" value="ladder"><i class="fa fa-trophy"></i> Ladder</button></li>' : '') +
+				(format.challenge ? '<li><button class="option" name="pick" value="challenge"><i class="fa fa-user"></i> Challenge</button></li>' : '') +
+				(format.build ? '<li><button class="option" name="pick" value="build"><i class="fa fa-pencil"></i> Teambuilder</button></li>' : '') + '</ul>');
+		},
+		pick: function (action) {
+			var format = this.format;
+			this.close();
+			withDex(format.dexid, function () {
+				if (action === 'ladder') ladderFormat(format.id);
+				if (action === 'challenge') challengeFormat(format.id);
+				if (action === 'build') buildFormat(format.id);
+			});
+		}
+	});
 
 	var dexSearchPane = {
 		dexSearchHTML: function () {
-			return '<div class="pad dexsearchpage"><h2>Search dexes</h2><form class="dexsearch"><p><label>Dex or creator:<br />' +
-				'<input type="search" class="textbox" name="dexsearch" placeholder="(blank = official dexes)" size="30" autocomplete="off" /></label></p>' +
+			return '<div class="pad dexsearchpage"><h2>Search dexes</h2><form class="dexsearch"><p><label>Dex, format or creator:<br />' +
+				'<input type="search" class="textbox" name="dexsearch" size="30" autocomplete="off" /></label></p>' +
 				'<p><button type="submit" class="button"><i class="fa fa-search"></i> <strong>Search</strong></button></p></form>' +
-				'<div class="dexresults" style="max-width:480px"><p><em style="font-size:20pt">Loading...</em></p></div></div>';
+				'<div class="dexresults"><p><em style="font-size:20pt">Loading...</em></p></div></div>';
 		},
 		submitDexSearch: function (e) {
 			e.preventDefault();
@@ -1057,11 +1165,19 @@
 			if (!$results.length || !DexViews.list.length) return;
 			var query = toID(this.$('input[name=dexsearch]').val());
 			clearTimeout(this.dexSearchTimer);
+			clearInterval(this.dexCardTimer);
+			var self = this;
 			if (!query) {
-				$results.html(dexSection("Official dexes", DexViews.list.filter(function (summary) { return summary.official; })));
+				var home = DexViews.home || { gens: [], dexes: [] };
+				$results.html(dexSection("Official dexes", DexViews.list.filter(function (summary) { return summary.official; })) +
+					dexSection("Vanilla generations", home.gens) + dexSection("Popular dexes", home.dexes));
+				if (this.dexHome === DexViews.home && DexViews.home) return;
+				needHome().then(function (data) {
+					self.dexHome = data;
+					self.updateDexSearch();
+				}, function () {});
 				return;
 			}
-			var self = this;
 			var text = $.trim(this.$('input[name=dexsearch]').val());
 			this.dexSearchTimer = setTimeout(function () {
 				request('dexsearch', text).then(function (data) {
@@ -1070,9 +1186,10 @@
 					var byUser = data.dexes.filter(function (summary) {
 						return [summary.owner].concat(summary.editors || []).some(function (name) { return toID(name).includes(query); });
 					});
+					var others = data.dexes.filter(function (summary) { return !named.includes(summary) && !byUser.includes(summary); });
 					$results.html(
-						dexSection("Dex names", named) + dexSection("Made by", byUser) ||
-						'<p><em>No dexes or users match "' + BattleLog.escapeHTML(text) + '".</em></p>'
+						dexSection("Dex names", named) + dexSection("Made by", byUser) + dexSection("Formats", others) ||
+						'<p><em>No dexes, formats or users match "' + BattleLog.escapeHTML(text) + '".</em></p>'
 					);
 				}, function () {});
 			}, 200);
@@ -1081,8 +1198,53 @@
 			e.preventDefault();
 			e.stopImmediatePropagation();
 			openDexPage(app, e.currentTarget.dataset.dex);
+		},
+		clickDexCard: function (e) {
+			if ($(e.target).closest('button, .username').length) return;
+			openDexPage(app, e.currentTarget.dataset.card);
+		},
+		clickCardUser: function (e) {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			app.addPopup(UserPopup, { name: $(e.currentTarget).data('name'), sourceEl: e.currentTarget });
+		},
+		cycleDexCard: function (e) {
+			var summary = cards[e.currentTarget.dataset.card];
+			var icons = [].concat.apply([], summary && summary.icons || []);
+			var $icon = $(e.currentTarget).find('.picon');
+			var index = icons.indexOf($icon.attr('data-icon'));
+			clearInterval(this.dexCardTimer);
+			if (icons.length < 2) return;
+			this.dexCardTimer = setInterval(function () {
+				index = (index + 1) % icons.length;
+				$icon.attr('data-icon', icons[index]).attr('style', iconStyle(icons[index]));
+			}, CARD_ICON_TIME);
+		},
+		stopDexCard: function () {
+			clearInterval(this.dexCardTimer);
+		},
+		openCardFormats: function (value, button) {
+			var summary = cards[$(button).closest('.dexcard').attr('data-card')];
+			var formats = cardFormats(summary);
+			withDex(formats[0].dexid, function () {
+				app.addPopup(DexViews.ui.DexFormatPopup, {
+					format: '', sourceEl: $(button), section: summary.name, dexid: summary.id,
+					formats: summary.owner ? null : formats.map(function (each) { return each.id; }),
+					onselect: function (formatid) {
+						app.addPopup(CardFormatPopup, { format: formats.filter(function (each) { return each.id === formatid; })[0], sourceEl: $(button) });
+					}
+				});
+			});
 		}
 	};
+
+	$.each(['search', 'makeChallenge', 'acceptChallenge'], function (i, name) {
+		var original = window.MainMenuRoom.prototype[name];
+		window.MainMenuRoom.prototype[name] = function (value, target) {
+			playFormat($(target).closest('form, .pm-window').find('button[name=format]').val());
+			return original.apply(this, arguments);
+		};
+	});
 
 	var menuInitialize = window.MainMenuRoom.prototype.initialize;
 	_.extend(window.MainMenuRoom.prototype, {
@@ -1146,44 +1308,40 @@
 	};
 
 	var initializeFormats = FormatPopup.prototype.initialize;
-	FormatPopup.prototype.initialize = function () {
+	FormatPopup.prototype.initialize = function (data) {
+		var popup = this;
 		initializeFormats.apply(this, arguments);
 		this.$('input[name=search]').attr('type', 'search');
+		if (data.dexid) return;
+		needHome().then(function (home) {
+			if (popup.popularFormats !== home.formats) popup.update();
+		}, function () {});
 	};
 	FormatPopup.prototype.events['input input[name=search]'] = 'updateSearch';
 
-	var shouldDisplayFormat = FormatPopup.prototype.shouldDisplayFormat;
-	FormatPopup.prototype.shouldDisplayFormat = function (format) {
-		if (!shouldDisplayFormat.apply(this, arguments)) return false;
-		if (toID(this.search)) return true;
-		var summary = formatDex(format.id);
-		var gen = /^gen\d/.exec(format.id);
-		return summary ? starredDex(summary) : !gen || starredDex({ id: gen[0] });
-	};
-
-	function foundFormats(popup) {
+	function remoteFormats(popup) {
 		var query = toID(popup.search);
-		if (!query || popup.data.dexid || !popup.found || popup.found.query !== query) return [];
-		return popup.found.formats.filter(function (format) {
-			if (BattleFormats[format.id]) return false;
-			if (popup.selectType === 'search') return !!format.ladder;
-			if (popup.selectType === 'teambuilder') return format.name.slice(-11) !== 'Custom Game';
-			return true;
-		});
+		var found = query && popup.found && popup.found.query === query ? popup.found.formats : [];
+		return found.concat(DexViews.home ? DexViews.home.formats : []);
 	}
 
-	function starHTML(summary) {
-		var starred = starredDex(summary);
-		return '<i class="fa fa-star' + (starred ? '' : ' subtle') + '" data-star="' + BattleLog.escapeHTML(summary.id) + '" style="float: right;' +
-			(starred ? ' color: #FFD700; text-shadow: 0 0 1px #000;' : '') + '"></i>';
+	function remoteFormat(popup, id) {
+		return remoteFormats(popup).filter(function (each) { return each.id === id; })[0];
 	}
 
-	function sectionHTML(name, summary) {
-		return '<summary><strong style="color: #579">' + BattleLog.escapeHTML(name) + '</strong>' + (summary ? starHTML(summary) : '') + '</summary>';
+	function displayedFormat(popup, id) {
+		if (window.BattleFormats[id]) return popup.shouldDisplayFormat(BattleFormats[id]);
+		var format = remoteFormat(popup, id);
+		if (!format || !format.dexid) return false;
+		if (popup.selectType === 'search') return !!format.ladder;
+		if (popup.selectType === 'teambuilder') return format.name.slice(-11) !== 'Custom Game';
+		return true;
 	}
 
 	function formatRowHTML(popup, id, name) {
-		return '<li><button name="selectFormat" value="' + BattleLog.escapeHTML(id) + '" class="option' + (popup.data.format === id ? ' cur' : '') + '">' + BattleLog.escapeHTML(name) + '</button></li>';
+		var starred = popup.starred[id];
+		return '<li><button name="selectFormat" value="' + BattleLog.escapeHTML(id) + '" class="option' + (popup.data.format === id ? ' cur' : '') + '">' + BattleLog.escapeHTML(name) +
+			'<i class="fa fa-star' + (starred ? '" style="float: right; color: #FFD700; text-shadow: 0 0 1px #000;' : ' subtle" style="float: right;') + '"></i></button></li>';
 	}
 
 	function formatRoom(popup, whole) {
@@ -1220,41 +1378,67 @@
 		var popup = this;
 		var query = toID(this.search);
 		var buf = '';
-		if (!this.closed) this.closed = {};
 		var lines = 0;
-		if (this.selectType === 'watch' && !query) {
-			buf += '<li><button name="selectFormat" value="" class="option' + (this.data.format === '' ? ' cur' : '') + '">(All formats)</button></li>';
-			lines++;
-		}
-		var groups = [];
-		var keyed = {};
-		var group = function (key, name, summary, order) {
-			if (!keyed[key]) groups.push(keyed[key] = { name: name, summary: summary, order: order, rows: [] });
-			return keyed[key];
-		};
-		for (var id in BattleFormats) {
-			var format = BattleFormats[id];
-			if (!this.shouldDisplayFormat(format) || query && !format.id.includes(query)) continue;
-			var summary = formatDex(id);
-			var gen = !summary && /^gen(\d)/.exec(id);
-			var rows = summary ? group(summary.id, summary.name, summary, 0).rows : gen ? group('gen' + gen[1], 'Gen ' + gen[1], { id: 'gen' + gen[1] }, 100 - gen[1]).rows : group('', 'Other', null, 200).rows;
-			rows.push([id, BattleLog.formatName(id)]);
-		}
-		$.each(foundFormats(this), function (i, found) {
-			group(found.dexid, found.dex, { id: found.dexid }, 1).rows.push([found.id, found.name]);
-		});
-		groups.sort(function (a, b) { return a.order - b.order; });
-		$.each(groups, function (i, each) {
-			var open = query ? !popup.closed[each.name] : popup.open[each.name];
-			var prefix = '[' + each.name + '] ';
-			buf += '<p><details' + (open ? ' open' : '') + ' section="' + BattleLog.escapeHTML(each.name) + '">' + sectionHTML(each.name, !popup.data.dexid && each.summary);
-			$.each(each.rows, function (j, row) {
-				buf += formatRowHTML(popup, row[0], row[1].indexOf(prefix) ? row[1] : row[1].slice(prefix.length));
+		var shown = {};
+		this.popularFormats = DexViews.home && DexViews.home.formats;
+		var section = function (name, rows) {
+			if (!rows.length) return;
+			buf += '<li class="formatsection"><strong style="color: #579">' + BattleLog.escapeHTML(name) + '</strong></li>';
+			$.each(rows, function (i, row) {
+				buf += formatRowHTML(popup, row[0], row[1]);
+				lines += row[1].length > FORMAT_LINE_LENGTH ? 2 : 1;
 			});
-			buf += '</details></p>';
-			lines += 1.5 + (open ? each.rows.length : 0);
-		});
-		if (!buf) return '<ul class="popupmenu"><em>No formats found</em></ul>';
+			lines += 1.5;
+		};
+		var named = function (ids, limit) {
+			var rows = [];
+			$.each(ids, function (i, id) {
+				if (shown[id] || rows.length >= limit || !displayedFormat(popup, id)) return;
+				shown[id] = 1;
+				rows.push([id, (BattleFormats[id] || remoteFormat(popup, id)).name]);
+			});
+			return rows;
+		};
+		if (query || this.data.dexid) {
+			var groups = [];
+			var keyed = {};
+			var group = function (key, name, order) {
+				if (!keyed[key]) groups.push(keyed[key] = { name: name, order: order, rows: [] });
+				return keyed[key].rows;
+			};
+			for (var id in BattleFormats) {
+				var format = BattleFormats[id];
+				if (!this.shouldDisplayFormat(format) || query && !format.id.includes(query)) continue;
+				var summary = formatDex(id);
+				var gen = !summary && /^gen(\d)/.exec(id);
+				shown[id] = 1;
+				var rows = summary ? group(summary.id, summary.name, 0) : !gen ? group('', 'Other', 200) :
+					this.data.dexid && format.section ? group('section-' + format.section, format.section, 100) : group('gen' + gen[1], 'Gen ' + gen[1], 100 - gen[1]);
+				rows.push([id, format.name]);
+			}
+			$.each(popup.data.dexid ? [] : remoteFormats(this), function (i, found) {
+				if (shown[found.id] || !found.id.includes(query) || !displayedFormat(popup, found.id)) return;
+				shown[found.id] = 1;
+				group(found.dexid, found.dex, 1).push([found.id, found.name]);
+			});
+			groups.sort(function (a, b) { return a.order - b.order; });
+			$.each(groups, function (i, each) { section(each.name, each.rows); });
+		} else {
+			if (this.selectType === 'watch') {
+				buf += '<li><button name="selectFormat" value="" class="option' + (this.data.format === '' ? ' cur' : '') + '">(All formats)</button></li>';
+				lines++;
+			}
+			section("Starred", named(Object.keys(this.starred), Infinity));
+			section("Recent", named(Storage.prefs('recentformats') || [], Infinity));
+			var popular = (this.popularFormats || []).map(function (each) { return each.id; }).concat(['gen9randombattle']);
+			$.each(DexViews.list, function (i, each) {
+				if (each.official && each.formats.length) popular.push(each.formats[0].id);
+			});
+			section("Popular", named(popular, MAX_POPULAR_FORMATS));
+			buf += '<li class="formatmore"><button name="findFormats" class="option">Find more formats</button></li>';
+			lines += 1.5;
+		}
+		if (!lines) return '<ul class="popupmenu"><em>No formats found</em></ul>';
 		var room = formatRoom(this);
 		var columns = formatColumns(room, lines);
 		if (columns * Math.floor((room[1] - 20) / 21) < lines) {
@@ -1265,35 +1449,17 @@
 		return '<div' + scroll + '><ul class="popupmenu formatcolumns" style="column-count:' + columns + ';width:' + (columns * 214 - 5) + 'px">' + buf + '</ul></div>';
 	};
 
-	FormatPopup.prototype.updateOpen = function (ev) {
-		if (!$(ev.target).closest('summary').length) return;
-		ev.preventDefault();
-		var section = $(ev.currentTarget).attr('section');
-		if (toID(this.search)) {
-			this.closed[section] = ev.currentTarget.open;
-		} else {
-			this.open[section] = !ev.currentTarget.open;
-			Storage.prefs('openformats', this.open);
-		}
-		this.update();
+	FormatPopup.prototype.findFormats = function () {
+		this.close();
+		app.joinRoom('dexbuilder', window.DexBuilderRoom);
 	};
 
 	var updateStar = FormatPopup.prototype.updateStar;
 	FormatPopup.prototype.updateStar = function (ev) {
-		var id = $(ev.target).attr('data-star');
-		if (!id) return updateStar.apply(this, arguments);
-		ev.preventDefault();
-		ev.stopPropagation();
 		var popup = this;
-		var summary = DexViews.list.filter(function (other) { return other.id === id; })[0] || { id: id };
-		starDex(summary, !starredDex(summary));
-		if (!/^gen/.test(id) && !inList(id)) {
-			DexViews.query(id).then(function (data) {
-				DexViews.know(data);
-				popup.update();
-			}, function () {});
-		}
-		this.update();
+		var found = remoteFormat(this, $(ev.target).parent().attr('value'));
+		updateStar.apply(this, arguments);
+		if (found) withDex(found.dexid, function () { popup.update(); });
 	};
 
 	var updateSearch = FormatPopup.prototype.updateSearch;
@@ -1316,12 +1482,10 @@
 	FormatPopup.prototype.selectFormat = function (format) {
 		var popup = this;
 		var args = arguments;
-		var found = !BattleFormats[format] && foundFormats(this).filter(function (each) { return each.id === format; })[0];
-		if (!found) return selectFormat.apply(this, args);
-		DexViews.query(found.dexid).then(function (summary) {
-			DexViews.know(summary);
+		var found = !BattleFormats[format] && remoteFormat(this, format);
+		withDex(found && found.dexid, function () {
 			selectFormat.apply(popup, args);
-		}, function () {});
+		});
 	};
 
 	var tryJoinRoom = window.App.prototype.tryJoinRoom;
@@ -1366,7 +1530,7 @@
 	}
 
 	DexViews.ui = {
-		request: request, starredDex: starredDex, starDex: starDex, compareFormats: compareFormats, openDexPage: openDexPage, DexConfirmPopup: DexConfirmPopup,
+		request: request, ladderFormat: ladderFormat, challengeFormat: challengeFormat, buildFormat: buildFormat, compareFormats: compareFormats, openDexPage: openDexPage, DexConfirmPopup: DexConfirmPopup,
 		dexSearchPane: dexSearchPane, canEdit: canEdit, viewSearch: viewSearch, panelSearch: panelSearch, rowClasses: rowClasses, selectable: selectable,
 		EFFECT_KINDS: EFFECT_KINDS, ENTRY_TABLES: ENTRY_TABLES, GETTERS: GETTERS, dexEntryResults: dexEntryResults, chartHTML: chartHTML, chartRowHTML: chartRowHTML, sentenceRowHTML: sentenceRowHTML,
 		dropEmptyHeaders: dropEmptyHeaders, shownInDex: shownInDex, learnRows: learnRows, showSaveProblems: showSaveProblems, listDexes: listDexes, dexLink: dexLink, dexidOf: dexidOf, dexRoom: dexRoom, setTierStyle: setTierStyle, searchView: searchView, tierHeader: tierHeader, changedValue: changedValue
