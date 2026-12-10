@@ -780,8 +780,6 @@
 		title: 'Dexbuilder',
 		events: {
 			'click .selectFolder': 'selectFolder',
-			'input input[name=dexsearch]': 'updateDexSearch',
-			'submit form.dexsearch': 'submitDexSearch',
 			'click a[data-dex]': 'clickDex',
 			'click .dexcard .username': 'clickCardUser',
 			'click .dexcard': 'clickDexCard',
@@ -830,8 +828,17 @@
 				this.dexStorageKey = storageKey;
 				this.loadDexStorage();
 			}
-			if (!this.$('.dexresults').length) this.$('.teampane').html(this.dexSearchHTML());
-			this.updateDexSearch();
+			this.$('.teampane').html(this.dexHomeHTML());
+		},
+		dexHomeHTML: function () {
+			var lists = this.folderLists;
+			var section = function (title, list, extra) {
+				if (!list.length && !extra) return '';
+				return '<h2 class="rooms-chatrooms">' + title + '</h2>' + list.map(DexViews.ui.dexCard).join('') + (extra || '');
+			};
+			return '<div class="pad"><div class="dexresults">' +
+				section("Your dexes", lists.slots, '<div class="blocklink dexnewcard selectFolder" data-value="+"><i class="fa fa-plus"></i> <strong>New dex</strong></div>') +
+				section("Shared with you", lists.shared) + section("Official dexes", lists.official) + '</div></div>';
 		},
 		updateFolderList: function () {
 			var slots = this.folderLists.slots;
@@ -2003,6 +2010,10 @@
 				return '<li><button class="button' + (String(tab[0]) === cur ? ' cur' : '') + '" name="showDexTab" value="' + tab[0] + '">' + tab[1] + '</button></li>';
 			}).join('') + '</ul>';
 		}
+	});
+
+	window.DexSideViewRoom = window.DexViewRoom.extend({
+		isSideRoom: true
 	});
 
 })(window.jQuery);

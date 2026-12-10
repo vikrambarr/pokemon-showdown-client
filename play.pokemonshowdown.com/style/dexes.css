@@ -1372,9 +1372,27 @@
 .dexresults h2, .dexresults > p {
 	grid-column: 1 / -1;
 }
+.dexresults h2 {
+	margin: 12px 0 6px 0;
+	font-size: 13pt;
+}
+.dexroomlinks {
+	max-width: 480px;
+}
 .dexcard {
 	margin: 2px 3px 4px 3px;
 	padding: 4px 6px;
+}
+.roomlist h2 {
+	display: none;
+}
+.dexnewcard {
+	box-sizing: border-box;
+	margin: 2px 3px 4px 3px;
+	height: 134px;
+	padding-top: 56px;
+	text-align: center;
+	cursor: pointer;
 }
 .dexcard .picon {
 	float: left;
