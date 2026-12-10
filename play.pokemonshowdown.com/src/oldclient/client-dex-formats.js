@@ -19,7 +19,7 @@
 		},
 		updateOpen: function () {},
 		selectFormat: function (format) {
-			this.close();
+			if (!this.data.stay) this.close();
 			this.onselect(format);
 		},
 		shouldDisplayFormat: function (format) {

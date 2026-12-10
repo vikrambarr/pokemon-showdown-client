@@ -417,6 +417,10 @@
 
 	$(function () {
 		DexViews.listening = true;
+		$(document).on('click', '.ps-popup', function (e) {
+			var index = app.popups.map(function (popup) { return popup.el; }).indexOf(e.currentTarget);
+			while (index >= 0 && app.popups.length > index + 1) app.closePopup();
+		});
 		app.on('response:dexes', function (list) {
 			if (!list) return;
 			var previous = {};
@@ -1137,7 +1141,7 @@
 		var editors = summary.editors || [];
 		return '<div class="blocklink dexcard" data-card="' + BattleLog.escapeHTML(summary.id) + '" title="' + BattleLog.escapeHTML(summary.description || '') + '">' +
 			'<span class="picon" data-icon="' + BattleLog.escapeHTML(icon) + '" style="' + iconStyle(icon) + '"></span>' +
-			'<a class="dexcardname" href="' + app.root + dexLink(summary) + '" data-dex="' + BattleLog.escapeHTML(summary.id) + '"><strong>' + BattleLog.escapeHTML(summary.name) + '</strong></a>' +
+			'<a class="dexcardname" href="' + app.root + dexLink(summary) + '" data-dex="' + BattleLog.escapeHTML(summary.id) + '"><strong>' + (/^gen\d$/.test(summary.id) ? '' : '[Gen ' + DexViews.genOf(summary.mod) + '] ') + BattleLog.escapeHTML(summary.name) + '</strong></a>' +
 			(summary.owner ? '<span class="dexcardby">by ' + DexViews.ui.usernameHTML(summary.owner) +
 				(editors.length ? ' <small title="Edited by ' + BattleLog.escapeHTML(editors.join(', ')) + '">+' + editors.length + '</small>' : '') + '</span>' : '<small>Main games</small>') +
 			'<ul class="dexcardcounts">' + (summary.counts || []).map(function (count) {
@@ -1165,7 +1169,7 @@
 		},
 		pick: function (action) {
 			var format = this.format;
-			this.close();
+			app.dismissPopups();
 			withDex(format.dexid, function () {
 				if (action === 'ladder') ladderFormat(format.id);
 				if (action === 'challenge') challengeFormat(format.id);
@@ -1188,11 +1192,11 @@
 			if (!$results.length || !DexViews.list.length) return;
 			var query = toID(this.$('input[name=dexsearch]').val());
 			clearTimeout(this.dexSearchTimer);
-			clearInterval(this.dexCardTimer);
+			this.stopDexCard();
 			var self = this;
 			if (!query) {
 				var home = DexViews.home || { gens: [], dexes: [] };
-				$results.html(dexSection("Official dexes", DexViews.list.filter(function (summary) { return summary.official; })) +
+				$results.html(dexSection("Official dexes", DexViews.list.filter(function (summary) { return summary.official && !/^gen\d$/.test(summary.id); })) +
 					dexSection("Vanilla generations", home.gens) + dexSection("Popular dexes", home.dexes));
 				if (this.dexHome === DexViews.home && DexViews.home) return;
 				needHome().then(function (data) {
@@ -1241,25 +1245,40 @@
 			var icons = [].concat.apply([], summary && summary.icons || []);
 			var $icon = $(e.currentTarget).find('.picon');
 			var index = icons.indexOf($icon.attr('data-icon'));
-			clearInterval(this.dexCardTimer);
+			this.stopDexCard();
 			if (icons.length < 2) return;
-			this.dexCardTimer = setInterval(function () {
+			var self = this;
+			var next = this.dexCardNext = function () {
 				index = (index + 1) % icons.length;
-				$icon.attr('data-icon', icons[index]).attr('style', iconStyle(icons[index]));
-			}, CARD_ICON_TIME);
+				var icon = icons[index];
+				var start = Date.now();
+				var show = function () {
+					if (self.dexCardNext !== next) return;
+					self.dexCardTimer = setTimeout(function () {
+						$icon.attr('data-icon', icon).attr('style', iconStyle(icon));
+						next();
+					}, Math.max(0, CARD_ICON_TIME - (Date.now() - start)));
+				};
+				if (icon.indexOf('.') < 0) return show();
+				var image = new Image();
+				image.onload = image.onerror = show;
+				image.src = Dex.resourcePrefix + 'sprites/custom/' + icon;
+			};
+			next();
 		},
 		stopDexCard: function () {
-			clearInterval(this.dexCardTimer);
+			clearTimeout(this.dexCardTimer);
+			this.dexCardNext = null;
 		},
 		openCardFormats: function (value, button) {
 			var summary = cards[$(button).closest('.dexcard').attr('data-card')];
 			var formats = cardFormats(summary);
 			withDex(formats[0].dexid, function () {
 				app.addPopup(DexViews.ui.DexFormatPopup, {
-					format: '', sourceEl: $(button), section: summary.name, dexid: summary.id,
+					format: '', sourceEl: $(button), section: summary.name, dexid: summary.id, stay: true,
 					formats: summary.owner ? null : formats.map(function (each) { return each.id; }),
 					onselect: function (formatid) {
-						app.addPopup(CardFormatPopup, { format: formats.filter(function (each) { return each.id === formatid; })[0], sourceEl: $(button) });
+						app.addPopup(CardFormatPopup, { format: formats.filter(function (each) { return each.id === formatid; })[0] });
 					}
 				});
 			});
@@ -1284,6 +1303,7 @@
 		initialize: function () {
 			roomsInitialize.apply(this, arguments);
 			this.$('select[name=sections], button[name=toggleMoreRooms], button[name=joinRoomPopup]').parent().remove();
+			this.$('.pad > p:empty').remove();
 			this.$('.pad').append('<div class="dexroomlinks"><a href="https://discord.com/invite/vsEN6mzuNj" target="_blank" class="blocklink"><small style="float:right">(2800+ members)</small><strong><i class="fa fa-comments-o"></i> Discord<br /></strong><small>The Pok&eacute;athlon Discord.</small></a></div>' + this.dexSearchHTML());
 			this.updateDexSearch();
 		}
