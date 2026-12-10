@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require("fs");
+const path = require('path');
+const crypto = require('crypto');
+
+process.chdir(path.resolve(__dirname, '..'));
+
+const TABLES = 'play.pokemonshowdown.com/data/teambuilder-tables.js';
+const PARTS = 'play.pokemonshowdown.com/data/tables';
+const LAZY = ['learnsets', 'metagameBans'];
+
+process.stdout.write("Building `data/tables`... ");
+{
+	const built = {};
+	new Function('exports', fs.readFileSync(TABLES, 'utf8'))(built);
+	const BattleTeambuilderTable = built.BattleTeambuilderTable;
+	if (!BattleTeambuilderTable) {
+		console.log("SKIPPED");
+		process.exit(0);
+	}
+	fs.rmSync(PARTS, { recursive: true, force: true });
+	fs.mkdirSync(PARTS, { recursive: true });
+	const worlds = {};
+	for (let gen = 1; gen <= 9; gen++) worlds[`gen${gen}`] = { tables: { '': {} }, parts: {} };
+	const split = (world, id, table) => {
+		for (const key of LAZY) {
+			if (!table[key]) continue;
+			const buf = JSON.stringify(table[key]);
+			if (buf === '{}') continue;
+			const hash = crypto.createHash('md5').update(buf).digest('hex').slice(0, 16);
+			fs.writeFileSync(`${PARTS}/${hash}.json`, buf);
+			world.parts[id ? `${id}.${key}` : key] = hash;
+			table[key] = {};
+		}
+	};
+	for (const id in BattleTeambuilderTable) {
+		const table = BattleTeambuilderTable[id];
+		const world = worlds[/^gen[1-9]/.test(id) ? id.slice(0, 4) : 'gen9'];
+		if (table && typeof table === 'object' && !Array.isArray(table) && !LAZY.includes(id)) {
+			split(world, id, table);
+			world.tables[id] = table;
+		} else {
+			world.tables[''][id] = table;
+		}
+	}
+	split(worlds.gen9, '', worlds.gen9.tables['']);
+	for (const id in worlds) fs.writeFileSync(`${PARTS}/${id}.json`, JSON.stringify(worlds[id]));
+
+	fs.writeFileSync(TABLES, '// DO NOT EDIT - automatically built with build-tools/build-tables\n');
+}
+
+console.log("DONE");

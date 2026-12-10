@@ -39,12 +39,14 @@ case 'full':
 	execFileSync(process.execPath, ['./build-tools/build-indexes'].concat(
 		process.argv.includes('--no-update') ? ['--no-update'] : []
 	), options);
+	execSync(`node ./build-tools/build-tables`, options);
 	execSync(`node ./build-tools/build-learnsets`, options);
 	execSync(`node ./build-tools/build-minidex`, options);
 	full = ' full';
 	break;
 case 'indexes':
 	execSync(`node ./build-tools/build-indexes`, options);
+	execSync(`node ./build-tools/build-tables`, options);
 	break;
 case 'learnsets':
 	execSync(`node ./build-tools/build-learnsets`, options);

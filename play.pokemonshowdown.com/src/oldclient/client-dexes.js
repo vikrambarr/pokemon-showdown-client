@@ -292,9 +292,23 @@
 		}, function () {});
 	}
 
+	function useTeamTables(room) {
+		var team = room.curTeam;
+		var loading = team && DexViews.loadTables(team.format);
+		if (!loading) return;
+		loading.then(function () {
+			if (room.curTeam !== team) return;
+			var summary = formatDex(team.format);
+			changeFormat.call(room, team.format);
+			team.dex = summary && loadedDex(summary) || team.dex;
+			if (room.curSet && room.curChartType) room.updateChart(true);
+		});
+	}
+
 	function useTeamDex(room) {
 		var team = room.curTeam;
 		var summary = team && formatDex(team.format);
+		useTeamTables(room);
 		if (!summary) return;
 		loadFormatDetails(room, team.format);
 		var dex = loadedDex(summary);
@@ -306,6 +320,7 @@
 			if (room.curTeam !== team) return;
 			team.dex = loadedDex(summary);
 			room.update();
+			useTeamTables(room);
 		});
 	}
 
@@ -324,11 +339,13 @@
 			if (i && i.currentTarget) i = $(i.currentTarget).data('value');
 			var team = Storage.teams[+i];
 			var summary = team && formatDex(team.format);
-			if (summary && !loadedDex(summary) && !DexViews.failed[summary.hash]) {
+			var unloaded = summary && !loadedDex(summary) && !DexViews.failed[summary.hash];
+			var tables = DexViews.loadTables(team ? team.format : 'gen9');
+			if (unloaded || tables) {
 				var self = this;
-				this.$el.html('<div class="pad"><p><em>Loading ' + BattleLog.escapeHTML(summary.name) + '...</em></p></div>');
+				this.$el.html('<div class="pad"><p><em>Loading' + (summary ? ' ' + BattleLog.escapeHTML(summary.name) : '') + '...</em></p></div>');
 				var done = function () { edit.call(self, i); useTeamDex(self); };
-				DexViews.load(summary).then(done, done);
+				Promise.all([unloaded && DexViews.load(summary), tables]).then(done, done);
 				return;
 			}
 			edit.call(this, i);
@@ -482,7 +499,9 @@
 				app.send('/crq dexes');
 			}
 		});
+		app.on('response:dexworlds', DexViews.setWorlds);
 		app.on('init:socketopened', function () {
+			app.send('/crq dexworlds');
 			app.send('/crq dexes');
 			needHome().then(function () {}, function () {});
 		});

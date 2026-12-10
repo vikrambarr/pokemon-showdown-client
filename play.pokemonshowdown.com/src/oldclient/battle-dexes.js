@@ -42,6 +42,12 @@
 			query: null,
 			genOf: genOf,
 			load: loadDex,
+			loadTables: loadTables,
+			worlds: {},
+			setWorlds: function (worlds) {
+				DexViews.worlds = worlds;
+				knowWorlds();
+			},
 			draft: draftView,
 			mergeEffect: mergeEffect,
 			tierData: tierData,
@@ -51,6 +57,12 @@
 		};
 		var unindexed = [];
 		var drafts = 0;
+		var tableParts = {};
+		var tableNames = {};
+		var worldGens = {};
+		var worldFailed = {};
+		var knowWorlds;
+		var worldsKnown = new Promise(function (resolve) { knowWorlds = resolve; });
 
 		function genOf(mod) {
 			var gen = /^gen(\d)/.exec(mod);
@@ -74,10 +86,11 @@
 			if (!DexViews.loading[hash]) {
 				DexViews.loading[hash] = fetchLayer(hash, dexid).then(function (layer) {
 					var parentids = layer.parentids || [];
+					var world = layer.world ? loadView(layer.world, layer.worldid) : layer.tables ? null : loadWorld(genOf(layer.mod));
 					return Promise.all((layer.parents || []).map(function (parent, i) {
 						return loadView(parent, parentids[i]);
-					})).then(function (parents) {
-						return register(hash, layer, parents);
+					}).concat(world)).then(function (parents) {
+						return register(hash, layer, parents.slice(0, -1));
 					});
 				});
 				DexViews.loading[hash].then(null, function () {
@@ -100,7 +113,66 @@
 		}
 
 		function loadDex(summary) {
-			return loadView(summary.hash, summary.id);
+			return loadView(summary.hash, summary.id).then(function (view) {
+				return loadParts(['learnsets']).then(function () { return view; });
+			});
+		}
+
+		function loadWorld(gen) {
+			if (worldGens[gen]) return null;
+			return worldsKnown.then(function () {
+				var hash = DexViews.worlds['gen' + gen];
+				for (var i = gen + 1; hash && i <= 9; i++) {
+					if (DexViews.worlds['gen' + i]) fetchLayer(DexViews.worlds['gen' + i], 'gen' + i).then(null, function () {});
+				}
+				return hash ? loadView(hash, 'gen' + gen) : null;
+			});
+		}
+
+		function loadParts(names) {
+			return Promise.all(names.map(function (name) {
+				var hash = tableNames[name];
+				if (!hash) return null;
+				if (!tableParts[hash]) {
+					tableParts[hash] = new Promise(function (resolve) {
+						$.getJSON(Dex.resourcePrefix + 'dexes/' + hash + '.json').done(resolve).fail(function () {
+							delete tableParts[hash];
+							resolve(null);
+						});
+					});
+				}
+				return tableParts[hash].then(function (data) {
+					if (!data || tableNames[name] !== hash) return;
+					var path = name.split('.');
+					(path.length > 1 ? BattleTeambuilderTable[path[0]] : BattleTeambuilderTable)[path[path.length - 1]] = data;
+					delete tableNames[name];
+				});
+			}));
+		}
+
+		function tablesOf(format) {
+			var search = new window.DexSearch().getTypedSearch('pokemon', format);
+			var key = search.getTableKey();
+			var gen = 'gen' + search.dex.gen;
+			var names = ['learnsets', 'metagameBans', key.replace(/doubles$/, '') + '.learnsets'];
+			for (var name in tableNames) {
+				var id = name.split('.')[0];
+				if (name.endsWith('.metagameBans') && (id === key || id === 'bh' || id.startsWith(gen))) names.push(name);
+			}
+			return names.filter(function (name) { return tableNames[name]; });
+		}
+
+		function loadTables(format) {
+			var summary = DexViews.formats && DexViews.formats[toID(format)];
+			var gen = summary ? genOf(summary.mod) : genOf(toID(format));
+			var world = loadWorld(gen);
+			if (world) {
+				return world.then(function () {
+					return worldGens[gen] ? loadParts(tablesOf(format)) : null;
+				});
+			}
+			var names = tablesOf(format);
+			return names.length ? loadParts(names) : null;
 		}
 
 		function merge(view, source, attributes) {
@@ -144,6 +216,15 @@
 
 		function register(hash, layer, parents) {
 			var gen = genOf(layer.mod);
+			if (layer.tables) {
+				var tables = window.BattleTeambuilderTable || (window.BattleTeambuilderTable = {});
+				for (var key in layer.tables) {
+					if (key) tables[key] = layer.tables[key];
+					else $.extend(tables, layer.tables[key]);
+				}
+				$.extend(tableNames, layer.parts);
+				worldGens[gen] = true;
+			}
 			var view = {
 				hash: layer.hash, dexid: layer.dexid, name: layer.name, mod: layer.mod, gen: gen,
 				modid: 'gen' + gen + 'dex' + layer.hash, species: {},
@@ -515,8 +596,27 @@
 			return getTypeIcon.call(this, TYPES.indexOf(id) < 0 ? '???' : type, b);
 		};
 
+		var mod = Dex.mod;
+		Dex.mod = function (modid) {
+			if (!worldGens[genOf(modid)]) return this;
+			return mod.apply(this, arguments);
+		};
+
 		var runMajor = Battle.prototype.runMajor;
 		Battle.prototype.runMajor = function (args, kwArgs, preempt) {
+			var gen = args[0] === 'gen' && parseInt(args[1], 10);
+			var world = gen && !worldFailed[gen] && loadWorld(gen);
+			if (world) {
+				var paused = this;
+				var resume = function () {
+					worldFailed[gen] = !worldGens[gen];
+					paused.add();
+				};
+				this.currentStep--;
+				this.atQueueEnd = true;
+				world.then(resume, resume);
+				return;
+			}
 			if (args[0] !== 'dex') return runMajor.apply(this, arguments);
 			var hash = args[1];
 			if (DexViews.views[hash]) {
