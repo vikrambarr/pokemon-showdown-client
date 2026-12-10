@@ -23,10 +23,10 @@
 	}
 
 	var fusedSpecies = {};
-	function fuse(dex, species, fusion) {
+	function fuse(dex, species, fusion, plate) {
 		var body = dex.species.get(fusion);
 		if (!species.exists || !body.exists || body.id === species.id) return species;
-		var key = dex.modid + ':' + species.id + ':' + body.id;
+		var key = dex.modid + ':' + species.id + ':' + body.id + ':' + (plate || '');
 		if (fusedSpecies[key]) return fusedSpecies[key];
 		var baseStats = {};
 		var bst = 0;
@@ -38,6 +38,11 @@
 		}
 		var fused = Object.create(species);
 		fused.types = fusedTypes(species.types, body.types);
+		if (plate) {
+			fused.types = fused.types.map(function (type) { return type === 'Normal' ? plate : type; }).filter(function (type, i, types) {
+				return types.indexOf(type) === i;
+			});
+		}
 		fused.baseStats = baseStats;
 		fused.bst = bst;
 		fused.weightkg = (species.weightkg + body.weightkg) / 2;
@@ -79,7 +84,10 @@
 		var species = getSpecies.apply(this, arguments);
 		var data = fusionOf(this);
 		if (!data || this.volatiles.transform) return species;
-		return fuse(this.side.battle.dex, species, data.fusion);
+		var dex = this.side.battle.dex;
+		var ability = serverPokemon ? serverPokemon.ability || serverPokemon.baseAbility : this.ability || this.baseAbility;
+		var plate = toID(ability) === 'multitype' && dex.items.get(serverPokemon ? serverPokemon.item : this.item).onPlate;
+		return fuse(dex, species, data.fusion, plate);
 	};
 
 	var getSpriteData = Dex.getSpriteData;
@@ -172,7 +180,8 @@
 					'<button class="closebutton" name="deleteFusion" aria-label="Delete"><i class="fa fa-times-circle"></i></button></div>';
 				buf = buf.replace('<div class="setmenu">', '$&<button name="swapFusion"><i class="fa fa-random"></i>Swap</button> ');
 				buf = buf.replace('<div class="setchart', fusionCell + '$&');
-				var types = fuse(this.curTeam.dex, this.curTeam.dex.species.get(set.species), set.fusion || '').types;
+				var plate = toID(set.ability) === 'multitype' && this.curTeam.dex.items.get(set.item).onPlate;
+				var types = fuse(this.curTeam.dex, this.curTeam.dex.species.get(set.species), set.fusion || '', plate).types;
 				buf = buf.replace(/(<div class="setcell setcell-typeicons">)[\s\S]*?(<\/div>)/, '$1' + types.map(function (type) { return Dex.getTypeIcon(type); }).join('') + '$2');
 			}
 			if (isDA) {
