@@ -113,6 +113,7 @@
 				return;
 			}
 			this.dexFormatDetails = details;
+			this.dexFormatEditable = this.dexEditable && !details.locked;
 			var settings = {};
 			for (var i = 0; i < details.ruleset.length; i++) {
 				var spec = details.ruleset[i].replace(/^\^/, '');
@@ -122,15 +123,18 @@
 			buf += '<p><label class="label">Format:</label><button class="select formatselect" name="selectDexFormat" value="' + BattleLog.escapeHTML(details.id) + '">' + BattleLog.escapeFormat(details.id) + '</button></p>';
 			buf += '<div class="formatsettings"><p>';
 			var mod = BattleLog.escapeHTML(details.mod);
-			buf += '<label class="label">Mod: ' + (this.dexEditable ? '<button class="select" name="selectDexMod">' + mod + '</button>' : '<strong>' + mod + '</strong>') + '</label> ';
+			buf += '<label class="label">Mod: ' + (this.dexFormatEditable ? '<button class="select" name="selectDexMod">' + mod + '</button>' : '<strong>' + mod + '</strong>') + '</label> ';
 			var gameType = BattleLog.escapeHTML(FORMAT_GAME_TYPES[details.gameType] || details.gameType);
-			buf += '<label class="label">Game type: ' + (this.dexEditable ? '<button class="select" name="selectDexGameType">' + gameType + '</button>' : '<strong>' + gameType + '</strong>') + '</label></p>';
-			if (this.dexEditable) {
+			buf += '<label class="label">Game type: ' + (this.dexFormatEditable ? '<button class="select" name="selectDexGameType">' + gameType + '</button>' : '<strong>' + gameType + '</strong>') + '</label></p>';
+			if (this.dexFormatEditable) {
 				buf += '<p><label class="label">Name: <input type="text" class="textbox" name="formatname" value="' + BattleLog.escapeHTML(details.name) + '" size="20" maxlength="40" /></label> ' +
 					'<button class="button" name="newDexFormat"><i class="fa fa-plus"></i> New format</button> ' +
 					'<button class="button" name="deleteDexFormat"><i class="fa fa-trash"></i> Delete format</button></p>';
 				if (BattleFormats[details.id] && BattleFormats[details.id].searchShow) buf += '<p><small>Renaming a format starts its ladder over.</small></p>';
+			} else if (this.dexEditable) {
+				buf += '<p><button class="button" name="newDexFormat"><i class="fa fa-plus"></i> New format</button></p>';
 			}
+			if (details.locked) buf += '<p><small>Every dex has this ' + BattleLog.escapeHTML(details.name) + ', and it can\'t be changed.</small></p>';
 			buf += '</div><ul class="dexformattabs">';
 			for (var j = 0; j < FORMAT_TABS.length; j++) {
 				buf += '<li><button class="button" name="showDexFormatList" value="' + FORMAT_TABS[j][0] + '">' + FORMAT_TABS[j][1] + '</button></li>';
@@ -249,7 +253,7 @@
 			query = query.toLowerCase();
 			var details = this.dexFormatDetails;
 			var tree = this.dexFormatTree;
-			var editable = this.dexEditable;
+			var editable = this.dexFormatEditable;
 			var renderNode = function (ruleid, ancestors, parentActive) {
 				var rule = tree.byId[ruleid];
 				var on = details.rules.includes(ruleid);
@@ -305,7 +309,7 @@
 					if (query && !(ban.name + ' ' + (ban.desc || '')).toLowerCase().includes(query)) continue;
 					var title = FORMAT_BAN_STATES[ban.state] + (ban.source ? " by " + ban.source : "");
 					groupBuf += '<li><button type="button" class="button' + (ban.state && ban.state !== 'unbanned' ? ' ruleoff' : '') + '" title="' + BattleLog.escapeHTML(title) + '"' +
-						(this.dexEditable ? ' name="toggleDexBan" value="' + BattleLog.escapeHTML(ban.name) + '"' : '') + '>' +
+						(this.dexFormatEditable ? ' name="toggleDexBan" value="' + BattleLog.escapeHTML(ban.name) + '"' : '') + '>' +
 						BattleLog.escapeHTML(ban.name) + '</button>' +
 						(ban.desc ? ' <small class="ruletreedesc">' + BattleLog.sanitizeHTML(ban.desc) + '</small>' : '') + '</li>';
 				}
@@ -462,7 +466,7 @@
 			e.preventDefault();
 			var entry = e.currentTarget.dataset.entry.split('|');
 			if (['pokemon', 'move', 'ability', 'item'].includes(entry[0])) {
-				if (!this.dexEditable) return;
+				if (!this.dexFormatEditable) return;
 				var name = this.dexView.dex[DexViews.ui.GETTERS[DexViews.ui.ENTRY_TABLES[entry[0]]]].get(entry[1]).name;
 				this.toggleDexBan(name, null, this.dexFormatDetails.banned[entry[0]].includes(entry[1]), entry[0]);
 				return;

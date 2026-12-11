@@ -1012,18 +1012,19 @@
 			this.tierBaseOverrides = base;
 			this.tierDetails = details;
 			this.tierActiveStyle = style;
+			this.tierEditable = this.dexEditable && !(details && details.locked);
 			var buf = '<p><label class="label">Format:</label><button class="select formatselect" name="selectTierFormat" value="' + BattleLog.escapeHTML(this.tierFormat || '') + '">' +
 				(this.tierFormat ? BattleLog.escapeFormat(this.tierFormat) : '(All formats)') + '</button></p>';
-			buf += '<p><label class="label">Tiers: <select name="tierstyle" class="button"' + (details && !this.dexEditable ? ' disabled' : '') + '>' + TIER_STYLES.map(function (entry) {
+			buf += '<p><label class="label">Tiers: <select name="tierstyle" class="button"' + (details && !this.tierEditable ? ' disabled' : '') + '>' + TIER_STYLES.map(function (entry) {
 				return '<option value="' + entry[0] + '"' + (entry[0] === style ? ' selected' : '') + '>' + entry[1] + '</option>';
 			}).join('') + '</select></label></p>';
 			if (details) {
 				var columns = (details.tiercolumns || []).map(function (column) { return TIER_COLUMNS[column]; });
 				buf += '<p><small>' + (columns.length ? "This format's bans use the " + columns.join(" and ") + " tiers." : "This format doesn't ban by tier, so tiers here don't change what's allowed.") + '</small></p>';
-				if (this.dexEditable && info[2] && overridden) buf += '<p><button class="button" name="resetDexTiers">Reset to All formats</button></p>';
+				if (this.tierEditable && info[2] && overridden) buf += '<p><button class="button" name="resetDexTiers">Reset to All formats</button></p>';
 			}
 			buf += '<p class="dextierbar"><input type="search" class="textbox" name="tiersearch" placeholder="Search Pok&eacute;mon" size="24" autocomplete="off" />';
-			if (this.dexEditable && info[2]) buf += ' <span class="dextierselection dexselectslot"></span>';
+			if (this.tierEditable && info[2]) buf += ' <span class="dextierselection dexselectslot"></span>';
 			buf += '</p><div class="teambuilder-results dextierlist"></div>';
 			this.$('.dextierpage').html(buf);
 			var $list = this.$('.dextierlist');
@@ -1035,7 +1036,7 @@
 			});
 			this.tierSelect = DexViews.ui.selectable(search, {
 				type: function () { return 'pokemon'; },
-				enabled: function () { return room.dexEditable && !!info[2]; },
+				enabled: function () { return room.tierEditable && !!info[2]; },
 				canSelect: function () { return true; },
 				$bar: function () { return room.$('.dextierselection'); },
 				actions: function () {
@@ -1089,7 +1090,7 @@
 				if (this.tierSearch.addFilter(e.currentTarget)) this.tierSearch.find('');
 				return;
 			}
-			if (!this.dexEditable || ['vgc', 'dexorder'].includes(this.tierActiveStyle)) return;
+			if (!this.tierEditable || ['vgc', 'dexorder'].includes(this.tierActiveStyle)) return;
 			e.stopPropagation();
 			app.dismissPopups();
 			app.addPopup(DexTierPopup, { room: this, species: [this.dexView.dex.species.get(entry[1]).name], sourceEl: e.currentTarget });
