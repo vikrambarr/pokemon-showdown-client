@@ -91,10 +91,9 @@
 		initialize: function (data) {
 			this.data = data;
 			this.query = '';
-			this.$el.html('<p><ul class="popupmenu"><li><input name="picksearch" class="textbox" placeholder="Search" autocomplete="off" /></li></ul></p>' +
+			this.$el.html('<p><ul class="popupmenu"><li><input name="picksearch" class="textbox autofocus" placeholder="Search" autocomplete="off" /></li></ul></p>' +
 				'<div class="dexpickoptions"></div><div style="clear:left"></div><p></p>');
 			this.render();
-			this.$('input[name=picksearch]').focus();
 		},
 		render: function () {
 			var query = toID(this.query);
@@ -482,13 +481,10 @@
 			this.results = [];
 			this.shown = [];
 			this.query = '';
-			this.$el.html('<p><ul class="popupmenu"><li class="dexusersearch"><input name="usersearch" class="textbox" placeholder="Search users" autocomplete="off" /></li></ul></p>' +
+			this.$el.html('<p><ul class="popupmenu"><li class="dexusersearch"><input name="usersearch" class="textbox' + (this.editable() ? ' autofocus' : '') + '" placeholder="Search users" autocomplete="off" /></li></ul></p>' +
 				'<ul class="popupmenu dexuseroptions" style="float:left"></ul><div style="clear:left"></div><p></p>');
 			this.render();
-			if (this.editable()) {
-				this.search('');
-				this.$('input[name=usersearch]').focus();
-			}
+			if (this.editable()) this.search('');
 		},
 		editable: function () {
 			return this.data.editable !== false;
@@ -1557,7 +1553,7 @@
 			return [
 				{ label: "Make static", icon: 'chain-broken', applies: function (id) { return !!copies[id] && copies[id].follows; }, run: function (ids, button, done) {
 					var edit = {};
-					edit['freeze' + (table === 'Pokedex' ? 'pokemon' : EFFECT_KINDS[table])] = ids.map(function (id) { return room.dexEntryName(table, id); });
+					edit['freeze' + (table === 'Pokedex' ? 'pokemon' : EFFECT_KINDS[table])] = ids;
 					room.editDex(edit);
 					done();
 				} }
@@ -1608,10 +1604,10 @@
 					$.each(ids, function (i, id) {
 						if (layer) delete layer[pokemon ? id : table + ':' + id];
 					});
-					var sent = names.filter(function (name, i) { return !reset || room.dexSavedEdit(table, ids[i]); });
+					var sent = ids.filter(function (id) { return !reset || room.dexSavedEdit(table, id); });
 					var edit = {};
 					edit[(reset ? 'reset' : 'delete') + (pokemon ? 'pokemon' : EFFECT_KINDS[table])] = sent;
-					if (sent.length) room.editDex(edit, sent.length === 1 ? sent[0] : '');
+					if (sent.length) room.editDex(edit, sent.length === 1 ? room.dexEntryName(table, sent[0]) : '');
 					room.applyDexDraft();
 					if (done) done();
 					if (whole && (room.dexSpecies || room.dexFamilyOf)) room.closeDexPokemon();
@@ -1736,7 +1732,7 @@
 				var multipliers = {};
 				for (var source in fields.damageTaken) multipliers[source] = [1, 2, 0.5, 0][taken[source] || 0];
 				pruneSame(fields, { damageTaken: multipliers });
-			} else if (kind === 'effects' && this.dexEffectData && this.dexEffect.table + ':' + this.dexEffect.id === key) {
+			} else if (kind === 'effects' && this.dexEffectData && !this.dexSettled && this.dexEffect.table + ':' + this.dexEffect.id === key) {
 				pruneSame(fields, this.dexEffectData.data);
 			} else {
 				return;
@@ -1830,10 +1826,12 @@
 			this.dexSaveWanted = false;
 			this.dexSaving = null;
 			this.dexSavingDone = false;
+			this.dexSettled = null;
 			this.dexBaseView = null;
 		},
 		settleDexSave: function () {
 			if (!this.dexSavingDone || this.dexInFlight || this.dexLoading) return;
+			this.dexSettled = this.dexEffectData ? this.dexSaving : null;
 			this.dexSaving = null;
 			this.dexSavingDone = false;
 			this.applyDexDraft();

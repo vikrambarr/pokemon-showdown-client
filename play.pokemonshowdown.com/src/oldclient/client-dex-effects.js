@@ -96,7 +96,6 @@
 			ignoreKlutz: "Still works when the holder has Klutz.",
 			isBerry: "Counts as a Berry for effects like Harvest and Cheek Pouch.",
 			isChoice: "Is a Choice item, so its move lock stays on.",
-			isGem: "Counts as a Gem.",
 			isPokeball: "Is a Poké Ball.",
 			isPrimalOrb: "Is a Primal Orb, which can't be suppressed."
 		},
@@ -105,6 +104,13 @@
 			noCopy: "Baton Pass doesn't pass it on."
 		}
 	};
+	var INHERITED = {
+		Moves: ['hasSheerForceBoost'],
+		Abilities: [],
+		Items: ['boosts', 'isChoice'],
+		Conditions: []
+	};
+	var OFFICIAL_FLAGS = ['flags.charge', 'flags.futuremove'];
 	var MOVE_NUMBERS = [
 		['basePower', "Power", 'int', [0, 1000, 5], 'BP'], ['accuracy', "Accuracy", 'accuracy', null, '%'],
 		['pp', "PP", 'pp'], ['priority', "Priority", 'priority']
@@ -112,7 +118,7 @@
 	var DAMAGE_STATS = 'overrideOffensivePokemon overrideOffensiveStat overrideDefensivePokemon overrideDefensiveStat';
 	var Z_MOVE = 'zMove zMoveType zMoveFrom';
 	var flagSentence = function (path, text, title) {
-		return [path, text, function (field) { return '<label class="checkbox">' + field(path, 'bool') + ' ' + text + '</label>'; }, true, title];
+		return [path, text, function () { return '<span data-edit="' + path + '">' + text + '</span>'; }, true, title];
 	};
 	var SENTENCES = {
 		Moves: [
@@ -161,7 +167,6 @@
 				['recoil', "Hurts the user by ___/___ of the damage dealt", function (field) {
 					return 'Hurts the user by ' + field('recoil', 'fraction') + ' of the damage dealt';
 				}, false, "Recoil"],
-				flagSentence('hasCrashDamage', "Gets the power boost from Reckless", "Reckless"),
 				['heal', "Heals the user by ___/___ of its max HP", function (field) { return 'Heals the user by ' + field('heal', 'fraction') + ' of its max HP'; }, false, "Healing"],
 				['selfSwitch', "The user switches out ___", function (field) {
 					return 'The user switches out ' + field('selfSwitch', 'select', [['true', "normally"], ['copyvolatile', "passing on its stat changes"], ['shedtail', "leaving a substitute"]]);
@@ -742,7 +747,9 @@
 				if (!shown) this.showDexEffectLoading("Loading...");
 			}
 			var room = this;
+			var settled = this.dexSettled;
 			request('dexeffect', this.dexid + ', ' + KINDS[table] + ', ' + id).then(function (data) {
+				if (room.dexSettled === settled) room.dexSettled = null;
 				if (room.dexEffect !== effect) return;
 				room.dexEffectData = fixSlots(data);
 				room.dexConditionView = room.dexBaseView || room.dexView;
@@ -752,6 +759,7 @@
 				if (keep === 'saved') return room.markDexEdits();
 				room.renderDexEffect();
 			}, function (err) {
+				if (room.dexSettled === settled) room.dexSettled = null;
 				if (room.dexEffect === effect) room.showDexEffectLoading(err.message);
 			});
 		},
@@ -777,9 +785,14 @@
 			var top = path.split(/[. ]/)[0];
 			var editable = this.dexEffectData.editable;
 			if (!this.dexEditable || editable && editable.indexOf(top) < 0 && top !== 'spriteFrom') return false;
+			if (editable && this.dexEffect.table === 'Moves' && OFFICIAL_FLAGS.indexOf(path) >= 0) return false;
 			return top.slice(0, 9) !== 'secondary' || !this.dexEffectData.handlers.some(function (handler) {
 				return handler.path.slice(0, 9) === 'secondary';
 			});
+		},
+		dexEffectCanAdd: function (path) {
+			var info = this.dexEffectData;
+			return this.dexEffectCanEdit(path) && (!info.editable || INHERITED[this.dexEffect.table].indexOf(path) < 0 || !!getPath(info.original || {}, path));
 		},
 		dexEffectFieldHTML: function (path, control, options, data, className) {
 			var value = control === 'secondaries' ? [secondaryList(data)[options]] :
@@ -827,7 +840,7 @@
 			buf += ' <button name="showDexEffectPanel" value="code" class="pokemon"><i class="fa fa-code"></i> Code</button>';
 			buf += '</div>';
 			buf += '<div class="teamchartbox individual"><ol class="teamchart"><li>';
-			buf += this.dexMenuHTML(!this.dexSummary.owner && !GETTERS[this.dexEffect.table] ? '' : 'copyDexEffect', null, '', this.dexEffectMembershipHTML(info));
+			buf += this.dexEffectBasisHTML(info) + this.dexMenuHTML(!this.dexSummary.owner && !GETTERS[this.dexEffect.table] ? '' : 'copyDexEffect', null, '', this.dexEffectMembershipHTML(info));
 			buf += '<div class="setchart dexmonchart dexeffectchart">';
 
 			buf += '<div class="setcol setcol-icon"><div class="setcell-sprite dexmoveicons">' + this.dexEffectIconHTML(data) + '</div>';
@@ -897,6 +910,7 @@
 			var box = this.dexConditionBox;
 			var $page = box ? $(box) : this.$('.dexmonpage');
 			var own = function () { return !!box || !$(this).closest('[data-condition]').length; };
+			if (!box) $page.find('.dexcodevalues').html(this.dexCodeValuesHTML($page.find('[data-panel=code] [data-slotkeys]').filter(own)));
 			$page.find('button[name=toggleDexEdits]').toggle(!!original);
 			if (!original) return;
 			this.markDexCodeEdits(this.dexEffectCodeValues(), original);
@@ -964,7 +978,7 @@
 			var names = path === 'type' ? selectOptions('type', view) : CATEGORIES;
 			if (locked) names = names.filter(function (name) { return name === locked || name === 'Status' || name === value; });
 			var options = names.map(function (name) {
-				return '<option value="' + escape(name) + '"' + (name === value ? ' selected' : '') + '>' + icon(name) + '</option>';
+				return '<option value="' + escape(name) + '"' + (name === value ? ' selected' : '') + '>' + icon(name) + '<span>' + escape(name) + '</span></option>';
 			}).join('');
 			return wrap('data-path', path, 'select', '<span class="dextypeslot" title="' + escape(value) + '">' + icon(value) +
 				'<select class="dextypearrow base-select"><button></button>' + options + '</select>' + CARET + '</span>');
@@ -989,7 +1003,7 @@
 				return !query || toID(flag).indexOf(query) >= 0 || toID(descs[flag] || '').indexOf(query) >= 0;
 			}).sort(function (a, b) { return toID(a).localeCompare(toID(b)); });
 			var shown = ids.filter(function (flag) { return set.indexOf(flag) >= 0; });
-			var others = ids.filter(function (flag) { return set.indexOf(flag) < 0 && self.dexEffectCanEdit(flagPath(table, flag)); });
+			var others = ids.filter(function (flag) { return set.indexOf(flag) < 0 && self.dexEffectCanAdd(flagPath(table, flag)); });
 			var row = function (flag) {
 				var editable = self.dexEffectCanEdit(flagPath(table, flag));
 				return DexViews.ui.chartRowHTML('flag|' + escape(flag), '<span class="col movenamecol">' + escape(toID(flag)) + '</span> <span class="col movedesccol">' + escape(descs[flag] || '') + '</span>',
@@ -1000,6 +1014,9 @@
 			return DexViews.ui.chartHTML(groups);
 		},
 		dexEffectStatsHTML: function (data) {
+			if (this.dexEffect.table === 'Abilities') {
+				return '<div class="setrow"><label>Code</label><button class="textbox setstats dexmoveattributes" tabindex="-1" name="showDexEffectPanel" value="code"><span class="dexattrlines"><span class="dexcodevalues"></span></span></button></div>';
+			}
 			var self = this;
 			var lines = [];
 			$.each(this.dexEffectSections(data), function (i, section) {
@@ -1094,7 +1111,7 @@
 			$.each(this.dexEffectSections(data), function (i, section) {
 				var rows = [];
 				$.each(section[1], function (j, entry) {
-					if (self.dexAttributeShown(entry, data) && entry[0] !== 'secondaries' || !self.dexEffectCanEdit(entry[0]) || !entry[1]) return;
+					if (self.dexAttributeShown(entry, data) && entry[0] !== 'secondaries' || !self.dexEffectCanAdd(entry[0]) || !entry[1]) return;
 					if (query && toID(entry[1] + ' ' + section[0] + ' ' + entry[4]).indexOf(query) < 0) return;
 					rows.push(DexViews.ui.sentenceRowHTML('attribute|' + escape(entry[0]), entry[4], escape(entry[1])));
 				});
@@ -1123,7 +1140,7 @@
 				$last[0].scrollIntoView({ block: 'center' });
 				return $last.find('input').first().focus();
 			}
-			if (!this.dexAttributeShown(entry, data) && this.dexEditable && this.dexEffectCanEdit(entry[0])) {
+			if (!this.dexAttributeShown(entry, data) && this.dexEditable && this.dexEffectCanAdd(entry[0])) {
 				if (entry[3]) {
 					var fields = {};
 					setPath(fields, entry[0], true);
@@ -1145,6 +1162,26 @@
 			e.preventDefault();
 			e.stopPropagation();
 			this.showDexAttribute(e.currentTarget.dataset.attr);
+		},
+		dexCodeValuesHTML: function ($slots) {
+			var shown = {};
+			return $slots.map(function () {
+				var $pair = $(this).closest('.dexpair');
+				if ($pair.length && this !== $pair.find('[data-slotkeys]')[0]) return null;
+				var text = $pair.attr('title') || $(this).filter('mark').attr('title') || $(this).find('option:selected').text() || this.value || $(this).text();
+				var hue = this.style.getPropertyValue('--hue');
+				if (shown[hue + text]) return null;
+				shown[hue + text] = true;
+				return '<mark class="dexmark" data-slotkeys="' + escape(this.dataset.slotkeys) + '" style="--hue: ' + escape(hue) + '">' + escape(text.replace(/^= |^["']|["']$/g, '')) + '</mark>';
+			}).get().join(' ') || '<span class="dexattrmore">None</span>';
+		},
+		clickDexCodeValue: function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			this.showDexEffectPanel('code');
+			var $slot = this.$('.dexmonpage [data-panel=code] [data-slotkeys="' + e.currentTarget.dataset.slotkeys + '"]').first();
+			$slot[0].scrollIntoView({ block: 'center' });
+			$slot.focus();
 		},
 		dexDamageStatsHTML: function (data) {
 			var self = this;
@@ -1630,6 +1667,7 @@
 			var from = this.dexEffect && this.dexEffect.from;
 			this.dexEffect = null;
 			this.dexEffectData = null;
+			this.dexSettled = null;
 			this.dexListSearch = null;
 			if (from) return this.openDexPokemon(from);
 			this.closeDexPokemon();
@@ -1645,7 +1683,7 @@
 			var effect = this.dexEffect;
 			var key = effect.table + ':' + effect.id;
 			var fields = null;
-			$.each([this.dexSaving, this.dexDraft], function (i, layer) {
+			$.each([this.dexSettled, this.dexSaving, this.dexDraft], function (i, layer) {
 				if (layer && layer.effects && layer.effects[key]) fields = mergeEffect(fields || {}, layer.effects[key], true);
 			});
 			return fields;
@@ -1768,6 +1806,11 @@
 			if (focused) this.$('.dexmonpage input[name=effectflags]').val(query).focus();
 			this.markDexEdits();
 		},
+		dexEffectBasisHTML: function (info) {
+			var getter = GETTERS[this.dexEffect.table];
+			if (!getter || !info.base || info.base === info.id) return '';
+			return '<div class="setmenu-left"><small>Based on ' + escape(this.dexView.dex[getter].get(info.base).name) + '</small></div>';
+		},
 		dexEffectMembershipHTML: function (info) {
 			var table = this.dexEffect.table;
 			var entries = DexViews.entries[this.dexid];
@@ -1799,7 +1842,8 @@
 			var room = this;
 			app.addPopup(DexViews.ui.DexNamePopup, {
 				sourceEl: button,
-				callback: function (name) {
+				fields: this.dexBasisHTML(count.table),
+				callback: function (name, data) {
 					if (count.table === 'TypeChart') {
 						if (!room.dexView.dex.types.get(name).exists) room.editDex({ type: { name: name } });
 						return;
@@ -1808,10 +1852,30 @@
 					if (entries && entries[count.table][toID(name)]) return room.openDexEffect(count.table, toID(name));
 					room.pendingEffect = [count.table, toID(name)];
 					var edit = {};
-					edit[KINDS[count.table]] = { name: name };
+					edit[KINDS[count.table]] = data.inheritsFrom ? { name: name, inheritsFrom: data.inheritsFrom } : { name: name };
 					room.editDex(edit);
 				}
 			});
+		},
+		dexBasisHTML: function (table) {
+			var getter = NAMES[table] && this.dexView.dex[GETTERS[table]];
+			var entries = DexViews.entries[this.dexid];
+			if (!getter || !entries) return '';
+			var kind = KINDS[table];
+			var listed = { noability: 1 };
+			var group = function (label, ids) {
+				ids = ids.filter(function (id) { return !listed[id]; });
+				ids.forEach(function (id) { listed[id] = 1; });
+				if (!ids.length) return '';
+				return '<optgroup label="' + label + '">' + ids.map(function (id) { return getter.get(id).name; }).sort().map(function (name) {
+					return '<option value="' + escape(name) + '">' + escape(name) + '</option>';
+				}).join('') + '</optgroup>';
+			};
+			var blank = table === 'Moves' || this.dexSummary.official;
+			return '<p><label class="label">Based on:<br /><select name="inheritsFrom" class="button dexsearch"' + (blank ? '' : ' required') + '>' +
+				(blank ? '<option value="">Blank ' + kind + '</option>' : '<option value="" disabled selected>Pick an ' + kind + '</option>') +
+				group("Custom " + table.toLowerCase(), entries.custom[table]) + group("Modified " + table.toLowerCase(), entries.modified[table]) +
+				group(table, Object.keys(entries[table])) + '</select></label></p>';
 		},
 		copyDexEffect: function (value, button) {
 			if (this.dexUnsent().length) return this.leaveDex(button, function () { this.copyDexEffect(value, button); });
@@ -1820,6 +1884,7 @@
 	});
 	_.extend(window.DexBuilderRoom.prototype.events, {
 		'click .dexmonpage .dexmoveattributes [data-attr]': 'clickDexAttributeLine',
+		'click .dexmonpage .dexcodevalues [data-slotkeys]': 'clickDexCodeValue',
 		'change .dexmonpage .dexeffectfield input, .dexmonpage .dexeffectfield select, .dexmonpage .dexeffectfield textarea': 'changeDexEffectField',
 
 		'focus .dexmonpage input[name=effectflags]': 'focusDexEffectFlags',

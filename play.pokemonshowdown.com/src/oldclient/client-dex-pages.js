@@ -602,10 +602,10 @@
 				var lines = keys.map(function (key) {
 					var item = value[key];
 					if (item && item.handler) return room.dexCodeHandlerHTML(item.handler, depth + 1);
-					var removable = editable && (node.kind === 'map' || node.optional) && node.required.indexOf(key) < 0;
+					var removable = editable && (node.kind === 'map' || node.optional) && node.required.indexOf(key) < 0 && room.dexCodeCanEdit(childPath(key));
 					return codeKey(key) + ': ' + room.dexCodeValueHTML(childPath(key), item, codeChild(node, key, item), depth + 1) + (removable ? remove(key) : '');
 				});
-				var free = !editable ? [] : node.kind === 'map' ? codeOptions({ options: node.keys }).filter(function (option) { return !(option[0] in value); }) :
+				var free = !editable ? [] : node.kind === 'map' ? codeOptions({ options: node.keys }).filter(function (option) { return !(option[0] in value) && room.dexCodeCanEdit(childPath(option[0])); }) :
 					node.optional ? Object.keys(node.fields).filter(function (key) { return keys.indexOf(key) < 0 && room.dexCodeCanEdit(childPath(key)); }).map(function (key) { return [key, key]; }) : [];
 				if (free.length) {
 					lines.push('<select class="dexinline dexcodeaddkey" data-codepath="' + escape(path) + '" style="width: 4ch"><option value="">+</option>' + free.map(function (option) {
@@ -724,7 +724,7 @@
 		},
 		dexCodeCanEdit: function (path) {
 			if (!this.dexEditable) return false;
-			return this.dexEffect ? path === '' || this.dexEffectCanEdit(path.split('.')[0]) : true;
+			return this.dexEffect ? path === '' || this.dexEffectCanEdit(path) : true;
 		},
 		dexCodeSave: function (key, value) {
 			if (this.dexEffect) return this.saveDexEffectCode(key, value);
@@ -827,7 +827,7 @@
 				gender: CODE.choice(['M', 'F', 'N']),
 				genderRatio: CODE.obj({ M: CODE.num(0, 1, 0.5), F: CODE.num(0, 1, 0.5) }, false, ['M', 'F']),
 				baseStats: CODE.obj(stats, false, Object.keys(stats)),
-				abilities: CODE.map(CODE.search(abilities), ['0', '1', 'H', 'S'], ['0']),
+				abilities: CODE.map(CODE.search(abilities), ['0', 'H', '1', 'S'], ['0']),
 				heightm: CODE.num(0.01, 200, 1),
 				weightkg: CODE.num(0, 10000, 10),
 				color: CODE.choice(COLORS),
@@ -982,7 +982,7 @@
 					if (t) buf += '<option value=""' + (current ? '' : ' selected') + '>&mdash;</option>';
 					for (var k = 0; k < typeNames.length; k++) {
 						if (typeNames[k] === other) continue;
-						buf += '<option value="' + BattleLog.escapeHTML(typeNames[k]) + '"' + (typeNames[k] === current ? ' selected' : '') + '>' + Dex.getTypeIcon(typeNames[k]) + '</option>';
+						buf += '<option value="' + BattleLog.escapeHTML(typeNames[k]) + '"' + (typeNames[k] === current ? ' selected' : '') + '>' + Dex.getTypeIcon(typeNames[k]) + '<span>' + BattleLog.escapeHTML(typeNames[k]) + '</span></option>';
 					}
 					buf += '</select><svg class="dextypecaret" width="10" height="7" viewBox="0 0 14 9"><path d="M1 1H13L7 8Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round" /></svg></span>';
 				}
@@ -1431,12 +1431,14 @@
 				var evos = entries.map(function (entry) { return entry[1]; }).filter(function (evo, i) { return i !== index; }).concat(index >= 0 ? [] : [name]);
 				return this.saveDexChips(field, { evos: evos.length ? evos : null });
 			}
+			var slots = this.dexView.gen < 5 ? ['0', '1'] : ['0', 'H', '1', 'S'];
 			if (index >= 0) {
-				entries.splice(index, 1);
+				var removed = entries.splice(index, 1)[0][0];
 				if (entries.length && entries[0][0] !== '0') entries[0] = ['0', entries[0][1]];
+				var second = entries.filter(function (entry) { return entry[0] === '1'; })[0];
+				if (removed === 'H' && second && slots.includes('H')) second[0] = 'H';
 			} else {
 				var used = entries.map(function (entry) { return entry[0]; });
-				var slots = this.dexView.gen < 5 ? ['0', '1'] : ['0', '1', 'H', 'S'];
 				var slot = slots.filter(function (free) { return !used.includes(free); })[0];
 				if (!slot) return app.addPopup(Popup, { message: "A Pok\u00e9mon can have at most " + (slots.length > 2 ? "four" : "two") + " abilities" + (slots.length > 2 ? "." : " in Gen " + this.dexView.gen + ".") });
 				entries.push([slot, name]);

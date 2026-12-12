@@ -637,6 +637,21 @@
 	font-size: 8pt;
 	color: #888888;
 }
+.dexcodevalues {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 6;
+	padding: 1px 2px;
+	font-size: 9pt;
+	line-height: 17px;
+}
+.dexcodevalues .dexmark {
+	padding: 0 3px;
+	border-radius: 2px;
+	background: hsla(var(--hue), var(--dexmark), 0.5);
+	white-space: nowrap;
+}
 .dexpicklist {
 	max-height: 360px;
 	overflow-y: auto;
@@ -779,7 +794,15 @@
 	background: linear-gradient(to right, var(--fill) var(--pct), var(--dexfield) var(--pct));
 }
 .dexstatresults .evslider::-moz-range-progress {
+	height: 5px;
+	border-radius: 3px;
 	background: var(--fill);
+}
+.dexstatresults .evslider::-moz-range-track {
+	height: 5px;
+	border: 1px solid #AAAAAA;
+	border-radius: 3px;
+	background: var(--dexfield);
 }
 .dexstatresults .evcol {
 	margin-left: 8px;
@@ -953,6 +976,14 @@
 	padding: 0 2px;
 	line-height: 15px;
 }
+.dexmonchart select.dextypearrow option span {
+	display: none;
+}
+@supports not (appearance: base-select) {
+	.dexmonchart select.dextypearrow {
+		opacity: 0;
+	}
+}
 .dexroom .teampane {
 	left: 0;
 	display: flex;
@@ -987,6 +1018,8 @@
 	user-select: none;
 	-webkit-touch-callout: none;
 }
+.dexeffectpanel .result a.cur,
+.dexeffectpanel .result a.cur:hover,
 .dexselectable .result a.cur,
 .dexselectable .result a.cur:hover {
 	border-color: var(--dexcurborder);
@@ -1294,6 +1327,9 @@
 	line-height: inherit;
 	vertical-align: baseline;
 	box-shadow: none;
+}
+.dexcode pre input.dexinline[type=number] {
+	-moz-appearance: textfield;
 }
 .dexcode pre .dexinline.dexmark {
 	background: hsla(var(--hue), var(--dexmark), 0.5);

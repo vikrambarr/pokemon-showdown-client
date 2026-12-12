@@ -418,6 +418,7 @@
 	$(function () {
 		DexViews.listening = true;
 		$(document).on('click', '.ps-popup', function (e) {
+			if ($(e.target).is('select.dexsearch')) return;
 			var index = app.popups.map(function (popup) { return popup.el; }).indexOf(e.currentTarget);
 			while (index >= 0 && app.popups.length > index + 1) app.closePopup();
 		});
@@ -531,17 +532,9 @@
 			if (!table) return search;
 			var getDefaultResults = search.getDefaultResults;
 			search.getDefaultResults = function () {
-				var results = getDefaultResults.apply(this, arguments).slice();
-				var start = results.findIndex(function (row) { return row[0] === 'header' && row[1] === table; }) + 1;
-				var listed = {};
-				for (var i = 0; i < results.length; i++) listed[results[i][1]] = 1;
-				Object.keys(view[table]).sort().forEach(function (id) {
-					if (!DexViews.custom[table][id] || listed[id] || view[table][id].isPokeball) return;
-					var end = start;
-					while (end < results.length && results[end][0] !== 'header' && results[end][1] < id) end++;
-					results.splice(end, 0, [searchType, id]);
-				});
-				return results;
+				return listRegular(getDefaultResults.apply(this, arguments), searchType, Object.keys(view[table]).filter(function (id) {
+					return DexViews.custom[table][id] && !view[table][id].isPokeball;
+				}));
 			};
 			return search;
 		};
@@ -758,6 +751,17 @@
 		});
 	});
 
+	function listRegular(results, searchType, ids) {
+		var regular = toSet(ids);
+		results = results.filter(function (row) { return row[0] !== searchType || !regular[row[1]]; });
+		var end = results.findIndex(function (row) { return row[0] === 'header' && row[1] === SEARCH_TABLES[searchType]; }) + 1;
+		ids.sort().forEach(function (id) {
+			while (end < results.length && results[end][0] !== 'header' && (results[end][1] < id || results[end][1] === 'noability')) end++;
+			results.splice(end, 0, [searchType, id]);
+		});
+		return results;
+	}
+
 	function shownInDex(view, row) {
 		var table = DexViews.custom[ENTRY_TABLES[row[0]]] && ENTRY_TABLES[row[0]];
 		if (!table || !view) return !table || !DexViews.custom[table][row[1]];
@@ -864,6 +868,7 @@
 				var shown = DexViews.entries[dexid];
 				var pool = this.dexPool;
 				var getter = this.dex[GETTERS[table]];
+				var view = this.dexView;
 				var mine = toSet(shown && !pool ? shown.custom[table].concat(shown.modified[table]) : []);
 				var seen = {};
 				var groups = {};
@@ -873,13 +878,19 @@
 					return pool ? !!pool[row[1]] : !!shown && !!shown[table][row[1]];
 				});
 				var others = Object.keys(pool || (shown ? shown[table] : {})).filter(function (id) { return !seen[id]; }).sort();
+				if (shown && !pool) {
+					var regular = Object.keys(shown[table]).filter(function (id) { return DexViews.custom[table][id] && !mine[id]; });
+					results = listRegular(results, searchType, regular);
+					regular = toSet(regular);
+					others = others.filter(function (id) { return !regular[id]; });
+				}
 				if (others.length) {
 					results = results.concat([['header', "Other " + table.toLowerCase()]], others.map(function (id) {
 						return [searchType, id];
 					}));
 				}
 				results = dropEmptyHeaders(results.filter(function (row) {
-					var value = row[0] === searchType && !mine[row[1]] && getter.get(row[1]).isNonstandard;
+					var value = row[0] === searchType && !mine[row[1]] && (DexViews.custom[table][row[1]] ? view[table][row[1]] || {} : getter.get(row[1])).isNonstandard;
 					if (!NONSTANDARD_ORDER.includes(value)) return true;
 					(groups[value] || (groups[value] = [])).push(row);
 					return false;
