@@ -1966,12 +1966,16 @@
 			var summary = this.viewedSummary();
 			if (!summary) return;
 			var link = DexViews.ui.dexLink(summary);
-			if (this.id !== link) app.renameRoom(this.id, link, summary.name);
+			if (this.id !== link) {
+				app.renameRoom(this.id, link, summary.name);
+				if (app.curRoom === this) app.navigate(this.id, { replace: true });
+			}
 			var editable = DexViews.ui.canEdit(summary);
 			if (this.title !== summary.name || this.dexEditable !== editable) {
 				this.title = summary.name;
 				this.dexEditable = editable;
 				app.topbar.updateTabbar();
+				if (app.curRoom === this) app.updateTitle(this);
 			}
 			if (editable) {
 				var key = JSON.stringify([app.user.get('userid'), summary]);
