@@ -1082,7 +1082,7 @@
 	}
 
 	function setTierStyle(search, details) {
-		var isChampions = details.mod.startsWith('champions');
+		var isChampions = /(^|\+ )champions/.test(details.mod);
 		search.isNatDex = details.rules.includes('natdexmod') || NATDEX_MODS.includes(details.mod);
 		search.isDoubles = details.gameType === 'doubles' && !isChampions;
 		search.isVGC = search.isDoubles && details.rules.includes('flatrules');
