@@ -63,14 +63,26 @@
 }
 .dexpage,
 .dexbuildersub,
-.dexmonpage {
+.dexmonpage,
+.dexrandbatspage {
 	flex: 1 1 0;
 	min-height: 0;
 }
 .dexbuildersub,
-.dexmonpage {
+.dexmonpage,
+.dexrandbatspage {
 	position: relative;
 	overflow: auto;
+}
+.dexrandbats {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+}
+.dexpokemon .result a.dexrandbatsnone {
+	opacity: .5;
 }
 .dexbuildersub {
 	padding: 0 0 5px 8px;
@@ -165,6 +177,9 @@
 .formatsettings .label {
 	display: inline-block;
 	margin-right: 12px;
+}
+.formatsettings .select {
+	width: 170px;
 }
 .dexformattabs {
 	display: block;
@@ -399,15 +414,15 @@
 .dextypechart td,
 .dextypechart th {
 	border-width: 0 1px 1px 0;
-}
-.dextypechart th {
-	background: none;
+	border-color: var(--dexline);
+	background: var(--dexfield);
 }
 .dextypechart th.dextypelabel {
 	border-left-width: 1px;
 }
 .dextypechart th.dextypebare {
 	border: none;
+	background: none;
 	padding: 0 2px;
 	text-align: center;
 }
@@ -435,10 +450,6 @@
 .dextypechart td.immune {
 	background: #555555;
 	color: #FFFFFF;
-}
-.dark .dextypechart td.immune {
-	background: #111111;
-	color: #DDDDDD;
 }
 .dextypeedit td,
 .dextypeedit th[data-type] {
@@ -1486,6 +1497,7 @@
 	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	text-decoration: none;
 }
 .dexcardformats {
 	float: right;

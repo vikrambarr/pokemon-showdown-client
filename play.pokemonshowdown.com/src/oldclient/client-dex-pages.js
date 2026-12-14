@@ -1678,6 +1678,245 @@
 		'drop .dexmonpage .dexabilitybox': 'dropDexAbility'
 	});
 
+	var DexRandbatsRoom = TeambuilderRoom.extend({
+		initialize: function (options) {
+			this.dexRoom = options.dexRoom;
+			this.species = options.species;
+			this.$el.addClass('dexrandbats');
+			this.curTeam = { name: options.species.name, format: options.format, capacity: 200, iconCache: '', randbats: true };
+			this.curSetList = options.sets;
+			this.formatResources[options.format] = true;
+			this.focus();
+			this.update();
+			this.savedSets = JSON.stringify(this.curSetList);
+		},
+		show: function () {},
+		updateTeamView: function () {
+			if (this.exportMode) return TeambuilderRoom.prototype.updateTeamView.call(this);
+			this.curChartName = '';
+			this.curChartType = '';
+			var editable = this.dexRoom.dexEditable;
+			var buf = '<div class="pad"><button name="back" class="button"><i class="fa fa-chevron-left"></i> Pok&eacute;mon</button> ';
+			buf += '<strong>' + BattleLog.escapeHTML(this.species.name) + '</strong> ' + (this.dexRoom.randbatsType === 'doubles' ? "doubles" : "singles") + ' random sets ';
+			buf += '<button name="import" class="button"><i class="fa fa-upload"></i> Import/Export</button>';
+			buf += '<div class="teamchartbox"><ol class="teamchart">';
+			if (!this.curSetList.length) buf += '<li><em>No random sets</em></li>';
+			for (var i = 0; i < this.curSetList.length; i++) {
+				if (this.deletedSet && i === this.deletedSetLoc) {
+					buf += '<li><button name="undeleteSet" class="button"><i class="fa fa-undo"></i> Undo Delete</button></li>';
+				}
+				buf += this.renderSet(this.curSetList[i], i);
+			}
+			if (this.deletedSet && i === this.deletedSetLoc) {
+				buf += '<li><button name="undeleteSet" class="button"><i class="fa fa-undo"></i> Undo Delete</button></li>';
+			}
+			if (editable && i < this.curTeam.capacity) {
+				buf += '<li><button name="addPokemon" class="button big"><i class="fa fa-plus"></i> Add set</button></li>';
+			}
+			buf += '</ol></div></div>';
+			this.$el.html('<div class="teamwrapper">' + buf + '</div>');
+		},
+		getStat: function (stat, set) {
+			set = set || this.curSet;
+			var level = set && set.level;
+			var result = TeambuilderRoom.prototype.getStat.apply(this, arguments);
+			if (set && !level) delete set.level;
+			return result;
+		},
+		renderSet: function (set, i) {
+			return TeambuilderRoom.prototype.renderSet.apply(this, arguments).replace(' <button name="moveSet"><i class="fa fa-arrows"></i>Move</button>', '');
+		},
+		back: function () {
+			if (this.exportMode) {
+				this.exportMode = false;
+			} else if (this.curSet) {
+				this.curSet = null;
+			} else {
+				return this.dexRoom.closeDexRandbats();
+			}
+			this.save();
+			this.update();
+		},
+		addPokemon: function () {
+			TeambuilderRoom.prototype.addPokemon.apply(this, arguments);
+			if (this.curSet && !this.curSet.species) this.setPokemon(this.species.name, true);
+			this.save();
+		},
+		save: function () {
+			var room = this;
+			clearTimeout(this.saveTimer);
+			this.saveTimer = setTimeout(function () { room.flush(); }, 500);
+		},
+		flush: function () {
+			clearTimeout(this.saveTimer);
+			this.saveTimer = null;
+			if (JSON.stringify(this.curSetList) === this.savedSets) return;
+			this.dexRoom.saveDexRandbats(this);
+			this.savedSets = JSON.stringify(this.curSetList);
+		}
+	});
+
+	_.extend(window.DexBuilderRoom.prototype, {
+		randbatsType: 'singles',
+		dexRandbatsData: null,
+		dexRandbats: null,
+		dexRandbatsScopeHTML: function () {
+			return ['singles', 'doubles'].map(function (type) {
+				return '<li><button class="button' + (type === this.randbatsType ? ' cur' : '') + '" name="setRandbatsType" value="' + type + '">' +
+					(type === 'singles' ? "Singles" : "Doubles") + '</button></li>';
+			}, this).join('');
+		},
+		setRandbatsType: function (type) {
+			if (type === this.randbatsType) return;
+			this.randbatsType = type;
+			if (this.dexSelect) this.dexSelect.stop();
+			this.showDexTab(this.dexTab);
+		},
+		dexRandbatsSets: function () {
+			var data = this.dexRandbatsData;
+			return data && data.dexid === this.dexid && data[this.randbatsType] || null;
+		},
+		loadDexRandbats: function (force) {
+			var room = this;
+			var type = this.randbatsType;
+			var data = this.dexRandbatsData;
+			if (!data || data.dexid !== this.dexid) data = this.dexRandbatsData = { dexid: this.dexid };
+			if (data[type] && !force) return Promise.resolve(data[type]);
+			return DexViews.ui.request('dexrandbats', this.dexid + ', ' + type).then(function (result) {
+				if (room.dexRandbatsData !== data) return null;
+				data[type] = { sets: result.sets, own: result.own };
+				if (room.dexTab === 'randbats' && type === room.randbatsType) room.redrawDexRandbats();
+				return data[type];
+			}, function (err) {
+				app.addPopupMessage(err.message);
+				return null;
+			});
+		},
+		redrawDexRandbats: function () {
+			var search = this.dexSearch;
+			if (!search || !search.resultSet) return;
+			search.renderedIndex = 0;
+			search.renderingDone = false;
+			search.updateScroll();
+		},
+		dexRandbatsClass: function (id) {
+			var data = this.dexRandbatsSets();
+			if (!data) return '';
+			return data.sets[id] && data.sets[id].length ? '' : ' dexrandbatsnone';
+		},
+		dexRandbatsFormat: function () {
+			var doubles = this.randbatsType === 'doubles';
+			var formats = this.dexSummary.formats;
+			var format = formats.filter(function (each) { return each.team === 'random' && (each.gameType === 'doubles') === doubles; })[0] ||
+				formats.filter(function (each) { return each.name.slice(-11) === 'Custom Game'; })[0] || formats[0];
+			return format ? format.id : 'gen' + this.dexView.gen;
+		},
+		openDexRandbats: function (name, select) {
+			var room = this;
+			var species = this.dexView.dex.species.get(name);
+			if (!this.dexView.species[species.id]) return;
+			this.loadDexRandbats().then(function (data) {
+				if (!data || room.dexTab !== 'randbats' || room.dexRandbats) return;
+				room.dexScrollTop = room.dexScroller().scrollTop();
+				room.$('.dexpage').hide();
+				var $page = room.$('.dexrandbatspage').show();
+				room.dexRandbats = new DexRandbatsRoom({
+					el: $('<div></div>').appendTo($page)[0], nojoin: true, id: 'dexrandbats', dexRoom: room, species: species,
+					format: room.dexRandbatsFormat(), sets: $.extend(true, [], data.sets[species.id] || [])
+				});
+				if (select >= 0) room.dexRandbats.selectPokemon(select);
+			});
+		},
+		closeDexRandbats: function () {
+			var randbats = this.dexRandbats;
+			if (!randbats) return;
+			this.dexRandbats = null;
+			if (randbats.saveTimer) randbats.flush();
+			randbats.remove();
+			this.$('.dexrandbatspage').hide().empty();
+			this.$('.dexpage').show();
+			this.dexScroller().scrollTop(this.dexScrollTop || 0);
+		},
+		saveDexRandbats: function (randbats) {
+			var data = this.dexRandbatsSets();
+			if (!this.dexEditable || !data) return;
+			var view = this.dexView;
+			var id = randbats.species.id;
+			var changes = {};
+			changes[id] = [];
+			var moved = null;
+			$.each(randbats.curSetList, function (i, set) {
+				if (!set.species) return;
+				var species = view.dex.species.get(set.species);
+				var setid = view.species[species.id] ? species.id : toID(species.baseSpecies);
+				if (!changes[setid]) changes[setid] = (data.sets[setid] || []).slice();
+				changes[setid].push(set);
+				if (setid !== id && (!moved || set === randbats.curSet)) {
+					moved = { id: setid, index: set === randbats.curSet ? changes[setid].length - 1 : -1 };
+				}
+			});
+			this.putDexRandbats(changes);
+			if (!moved) return;
+			$.each(changes, function (setid, sets) { data.sets[setid] = sets; });
+			this.closeDexRandbats();
+			this.openDexRandbats(moved.id, moved.index);
+		},
+		putDexRandbats: function (changes, done) {
+			var room = this;
+			var type = this.randbatsType;
+			var data = this.dexRandbatsSets();
+			var json = JSON.stringify({ gameType: type, sets: changes });
+			for (var cut; json.length > 90 * 1024; json = json.slice(cut)) {
+				for (cut = 90 * 1024; /\s/.test(json.charAt(cut - 1) + json.charAt(cut)); cut--);
+				app.send('/crq dexpart ' + json.slice(0, cut));
+			}
+			this.setSaveState('saving');
+			DexViews.ui.request('dexsetrandbats', this.dexid + ', ' + json).then(function (result) {
+				room.setSaveState('saved');
+				if (done) done();
+				if (!data || room.dexRandbatsSets() !== data) return;
+				data.own = result.own;
+				var reset = false;
+				$.each(changes, function (id, sets) {
+					if (sets) data.sets[id] = sets;
+					else reset = true;
+				});
+				if (reset) room.loadDexRandbats(true);
+				else if (room.dexTab === 'randbats') room.redrawDexRandbats();
+			}, function (err) {
+				room.setSaveState('');
+				if (done) done();
+				app.addPopupMessage(err.message);
+				if (data && room.dexRandbatsSets() === data) room.loadDexRandbats(true);
+			});
+		},
+		dexRandbatsActions: function () {
+			var room = this;
+			var data = this.dexRandbatsSets();
+			if (!data) return [];
+			var put = function (value) {
+				return function (ids, button, done) {
+					var names = ids.map(function (id) { return room.dexView.dex.species.get(id).name; });
+					app.addPopup(DexViews.ui.DexConfirmPopup, {
+						message: (value ? 'Delete the ' : 'Reset the ') + room.randbatsType + ' random sets of ' +
+							(names.length > 12 ? names.length + ' Pok&eacute;mon' : BattleLog.escapeHTML(names.join(', '))) + (value ? '?' : ' to inherited?'),
+						button: value ? "Delete" : "Reset to inherited",
+						sourceEl: button,
+						callback: function () {
+							var changes = {};
+							$.each(ids, function (i, id) { changes[id] = value && []; });
+							room.putDexRandbats(changes, done);
+						}
+					});
+				};
+			};
+			return [
+				{ label: "Delete sets", icon: 'trash', applies: function (id) { return !!(data.sets[id] && data.sets[id].length); }, run: put([]) },
+				{ label: "Reset to inherited", icon: 'undo', applies: function (id) { return data.own.indexOf(id) >= 0; }, run: put(null) }
+			];
+		}
+	});
+
 	document.addEventListener('wheel', function (e) {
 		var box = e.target.closest && e.target.closest('.dexmonchart .dexfield, .dexmonchart .dexchipbox');
 		if (!box || e.deltaX || e.shiftKey || box.scrollWidth <= box.clientWidth) return;

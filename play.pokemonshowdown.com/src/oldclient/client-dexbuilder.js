@@ -201,7 +201,7 @@
 		width: 340,
 		events: {
 			'change input[name=name]': 'saveDexName',
-			'change input[name=private]': 'saveDexPrivate',
+			'change input[name=public]': 'saveDexPublic',
 			'input textarea[name=description]': 'queueDexDescription',
 			'change textarea[name=description]': 'saveDexDescription',
 			'submit form': 'submitForm',
@@ -216,8 +216,7 @@
 			var buf = '<form class="dexsettings">';
 			buf += '<p><label class="label">Name:<br /><input type="text" class="textbox" name="name" value="' + BattleLog.escapeHTML(summary.name) + '" size="24" maxlength="40"' + locked + ' /></label></p>';
 			if (summary.formats.some(function (format) { return format.ladder; })) buf += '<p><small>Renaming a dex starts its ladders over.</small></p>';
-			buf += '<p><label class="checkbox"><input type="checkbox" name="private"' + (summary.visibility === 'private' ? ' checked' : '') + locked + ' /> Private (only people with the link)</label></p>';
-			buf += '<p class="dexlink">' + this.linkHTML() + '</p>';
+			buf += '<p><label class="checkbox"><input type="checkbox" name="public"' + (summary.visibility === 'public' ? ' checked' : '') + locked + ' /> Public (anyone can find it)</label></p>';
 			buf += '<p><span class="label">World:</span><span class="dexworld">' + this.worldHTML() + '</span></p>';
 			buf += '<p><span class="label">Editors:</span><span class="dexeditors">' + this.editorsHTML() + '</span></p>';
 			buf += '<p><label class="label">Description:<br /><textarea class="textbox" name="description" rows="4" maxlength="512">' +
@@ -238,19 +237,13 @@
 		isOwner: function () {
 			return toID(this.room.curSummary.owner) === app.user.get('userid');
 		},
-		linkHTML: function () {
-			var summary = this.room.curSummary;
-			if (summary.visibility !== 'private' || !summary.password) return '';
-			return '<input type="text" class="textbox" readonly size="36" value="https://' + Config.routes.client + '/' + DexViews.ui.dexLink(summary) + '" />';
-		},
 		sync: function () {
 			var summary = this.room.curSummary;
 			var $form = this.$('form.dexsettings');
 			var $name = $form.find('input[name=name]');
 			if (!$name.is(':focus')) $name.val(summary.name);
 			$form.find('.dexworld').html(this.worldHTML());
-			$form.find('input[name=private]').prop('checked', summary.visibility === 'private');
-			$form.find('.dexlink').html(this.linkHTML());
+			$form.find('input[name=public]').prop('checked', summary.visibility === 'public');
 			var $description = $form.find('textarea[name=description]');
 			if (!$description.is(':focus') && !this.descriptionTimer) $description.val(summary.description || '');
 			this.$('.dexeditors').html(this.editorsHTML());
@@ -283,8 +276,8 @@
 			if (!name || name === this.room.curSummary.name) return $name.val(this.room.curSummary.name);
 			this.editDex({ name: name });
 		},
-		saveDexPrivate: function (e) {
-			this.editDex({ visibility: e.currentTarget.checked ? 'private' : 'public' });
+		saveDexPublic: function (e) {
+			this.editDex({ visibility: e.currentTarget.checked ? 'public' : 'private' });
 		},
 		queueDexDescription: function () {
 			var self = this;
@@ -890,7 +883,8 @@
 				' <button class="button" name="newDexPokemon" style="display:none"><i class="fa fa-plus"></i> Create</button>' +
 				'<button class="button" name="newDexEffect" style="display:none"><i class="fa fa-plus"></i> Create</button> <span class="dexsourcepick"></span> <span class="dexselectbar dexselectslot"></span></p>' +
 				'<div class="dextabempty"></div><div class="dexpokemon"></div><div class="dexformatpage"></div><div class="dextierpage" style="display:none"></div></div></div>' +
-				'<div class="dexmonpage" style="display:none"></div>';
+				'<div class="dexmonpage" style="display:none"></div><div class="dexrandbatspage" style="display:none"></div>';
+			this.closeDexRandbats();
 			this.$('.teampane').html(buf);
 			this.$('.dexbuildersub, .dexmonpage').on('scroll', this.updateDexScroll.bind(this));
 			this.loadDex(summary);
@@ -917,7 +911,7 @@
 		dexTabs: function (summary) {
 			return summary.counts.map(function (count, i) {
 				return [i, count.name];
-			}).concat([['tiers', "Tiers"], ['formats', "Formats"]]);
+			}).concat([['randbats', "Random sets"], ['tiers', "Tiers"], ['formats', "Formats"]]);
 		},
 		renderBuilderDex: function (summary, loadedView) {
 			var sameView = this.dexBaseView === loadedView && this.dexSearch;
@@ -1143,13 +1137,15 @@
 			}
 			this.dexTab = tab;
 			var count = this.dexSummary.counts[tab];
-			var kind = count && { Pokedex: 'pokemon', Moves: 'move', Abilities: 'ability', Items: 'item' }[count.table];
+			var randbats = tab === 'randbats';
+			var kind = randbats ? 'pokemon' : count && { Pokedex: 'pokemon', Moves: 'move', Abilities: 'ability', Items: 'item' }[count.table];
 			var pokemon = !!kind;
 			var formats = tab === 'formats';
 			var types = !pokemon && !formats;
 			this.$el.toggleClass('dextypespage', types);
 			if (count && count.table !== 'Pokedex') DexViews.loadEntries(this.dexid);
-			if (kind) this.$('input[name=pokemonsearch]').attr('placeholder', $('<span>').html('Search ' + count.name).text());
+			if (kind) this.$('input[name=pokemonsearch]').attr('placeholder', $('<span>').html('Search ' + (randbats ? "Pok&eacute;mon" : count.name)).text());
+			if (randbats) this.loadDexRandbats();
 			var typedSearch = this.dexSearch.engine.typedSearch;
 			if (kind && (typedSearch.searchType !== kind || typedSearch.dexScope !== this.dexScopeKey(kind))) {
 				this.$('input[name=pokemonsearch]').val('');
@@ -1166,7 +1162,7 @@
 			var table = this.dexSummary.counts[this.dexTab] && this.dexSummary.counts[this.dexTab].table;
 			this.$('button[name=newDexPokemon]').toggle(this.dexEditable && table === 'Pokedex' && this.dexScope !== 'out');
 			this.$('button[name=newDexEffect]').toggle(this.dexEditable && !!EFFECT_KINDS[table] && this.dexScope !== 'out').attr('title', 'Create a new ' + EFFECT_KINDS[table]);
-			var scopeTabs = this.dexScopeHTML(this.dexKind());
+			var scopeTabs = randbats ? this.dexRandbatsScopeHTML() : this.dexScopeHTML(this.dexKind());
 			this.$('.dexscope').html(scopeTabs).toggle(!!scopeTabs);
 			this.$('.dexsourcepick').html(this.dexSourceHTML(kind));
 			this.dexSelect.render();
@@ -1185,6 +1181,7 @@
 			var search = this.dexSearch = this.createDexList(this.$('.dexpokemon'), 'dexListZoom');
 			DexViews.ui.rowClasses(search, function (id, type) {
 				var table = Object.keys(EFFECT_KINDS).filter(function (each) { return EFFECT_KINDS[each] === type; })[0];
+				if (room.dexTab === 'randbats') return room.dexRandbatsClass(toID(id));
 				return room.dexFailed[type === 'pokemon' ? 'pokemon:' + toID(id) : 'effects:' + table + ':' + toID(id)] ? ' dexfailed' : '';
 			});
 			this.dexSelect = DexViews.ui.selectable(search, this.dexSelectOptions(function () {
@@ -1365,6 +1362,10 @@
 				this.openSourceEntry(entry[0], entry[1]);
 				return;
 			}
+			if (entry[0] === 'pokemon' && this.dexTab === 'randbats') {
+				this.leaveDex(e.currentTarget, function () { this.openDexRandbats(entry[1]); });
+				return;
+			}
 			if (entry[0] === 'pokemon') {
 				this.leaveDex(e.currentTarget, function () { this.openDexFamily(entry[1]); });
 				return;
@@ -1389,6 +1390,7 @@
 			};
 		},
 		dexSelectActions: function (kind) {
+			if (this.dexTab === 'randbats') return this.dexRandbatsActions();
 			var room = this;
 			var entries = DexViews.entries[this.dexid];
 			if (!entries) return [];
@@ -1620,15 +1622,12 @@
 				app.addPopup(Popup, { message: "Log in to make dexes.", sourceEl: button });
 				return;
 			}
-			app.addPopup(PromptPopup, {
-				message: "Name of your dex set in " + summary.name + ":",
-				button: "Create",
+			app.addPopup(DexNamePopup, {
 				value: (summary.name + " " + app.user.get('name')).slice(0, 40),
+				fields: '<p><label class="checkbox"><input type="checkbox" name="public" /> Public (anyone can find it)</label></p>',
 				sourceEl: button,
-				callback: function (name) {
-					name = $.trim(name);
-					if (!name) return;
-					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: summary.id }));
+				callback: function (name, data) {
+					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: summary.id, visibility: data.public ? 'public' : 'private' }));
 				}
 			});
 		},
@@ -1690,10 +1689,10 @@
 			}
 			app.addPopup(DexNamePopup, {
 				fields: '<p><label class="label">World:<br /><select name="base" class="button dexsearch">' + baseOptions(null) + '</select></label></p>' +
-					'<p><label class="label"><input type="checkbox" name="unlisted" /> Private (only people with the link)</label></p>',
+					'<p><label class="checkbox"><input type="checkbox" name="public" /> Public (anyone can find it)</label></p>',
 				sourceEl: sourceEl,
 				callback: function (name, data) {
-					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: data.base, visibility: data.unlisted ? 'private' : 'public' }));
+					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: data.base, visibility: data.public ? 'public' : 'private' }));
 				}
 			});
 		},

@@ -240,7 +240,7 @@
 				var data = summary.formats[j];
 				var view = DexViews.views[summary.hash];
 				var format = new window.BattleFormat(data.name, {
-					name: data.name, section: summary.name, column: column + 1, team: null,
+					name: data.name, section: summary.name, column: column + 1, team: data.team || null,
 					searchShow: !!data.ladder, challengeShow: true, tournamentShow: true, rated: !!data.ladder,
 					isTeambuilderFormat: data.name.slice(-11) !== 'Custom Game', teambuilderFormat: '',
 					gen: summary.gen, mod: view ? view.modid : 'gen' + summary.gen, dexid: summary.id,
@@ -491,7 +491,7 @@
 			app.addPopup(Popup, { htmlMessage: data.error ? BattleLog.escapeHTML(data.error) : BattleLog.sanitizeHTML(data.html) });
 			app.send('/crq dexes');
 		});
-		$.each(['dex', 'dexsearch', 'dexhome', 'dexformatsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors'], function (i, cmd) {
+		$.each(['dex', 'dexsearch', 'dexhome', 'dexformatsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors', 'dexrandbats', 'dexsetrandbats'], function (i, cmd) {
 			app.on('response:' + cmd, function (data) {
 				answer(cmd, data);
 			});

@@ -63,11 +63,16 @@
 	}
 
 	var FORMAT_PICKERS = [['pokemon', 'Pok&eacute;mon', 'Pok\u00E9mon'], ['move', 'Moves', 'moves'], ['ability', 'Abilities', 'abilities'], ['item', 'Items', 'items']];
-	var FORMAT_TABS = [['rule', 'Rulesets'], ['banlist', 'Banlist']];
+	var FORMAT_TABS = [['rule', 'Rulesets'], ['banlist', 'Banlist'], ['random', 'Random teams']];
 	var FORMAT_BAN_TABS = [['ban', 'Tags'], ['pokemon', 'Pok&eacute;mon'], ['item', 'Items'], ['move', 'Moves'], ['ability', 'Abilities']];
 	var FORMAT_TAG_GROUPS = [['pokemon', "Pok\u00E9mon tags"], ['move', "Move tags"], ['other', "Other tags"]];
 	var FORMAT_BAN_STATES = { '': "Allowed", banned: "Banned", restricted: "Restricted", unbanned: "Unbanned" };
 	var FORMAT_GAME_TYPES = { singles: 'Singles', doubles: 'Doubles', triples: 'Triples', multi: 'Multi', freeforall: 'Free-for-all' };
+	var FORMAT_TEAMS = { players: "Players' teams", random: "Random teams" };
+	var RANDOM_RULES = [
+		'randommegalimit', 'randomvanillalimit', 'randomvanillaminimum', 'randomcustomminimum',
+		'randomtypelimit', 'randomweaknesslimit', 'randomrequiredmoves', 'randomshinychance',
+	];
 
 	_.extend(window.DexBuilderRoom.prototype, {
 		selectDexFormat: function (format, button) {
@@ -125,7 +130,9 @@
 			var mod = BattleLog.escapeHTML(details.mod);
 			buf += '<label class="label">Mod: ' + (this.dexFormatEditable ? '<button class="select" name="selectDexMod">' + mod + '</button>' : '<strong>' + mod + '</strong>') + '</label> ';
 			var gameType = BattleLog.escapeHTML(FORMAT_GAME_TYPES[details.gameType] || details.gameType);
-			buf += '<label class="label">Game type: ' + (this.dexFormatEditable ? '<button class="select" name="selectDexGameType">' + gameType + '</button>' : '<strong>' + gameType + '</strong>') + '</label></p>';
+			buf += '<label class="label">Game type: ' + (this.dexFormatEditable ? '<button class="select" name="selectDexGameType">' + gameType + '</button>' : '<strong>' + gameType + '</strong>') + '</label> ';
+			var teams = FORMAT_TEAMS[details.team === 'random' ? 'random' : 'players'];
+			buf += '<label class="label">Teams: ' + (this.dexFormatEditable ? '<button class="select" name="selectDexTeams">' + teams + '</button>' : '<strong>' + teams + '</strong>') + '</label></p>';
 			if (this.dexFormatEditable) {
 				buf += '<p><label class="label">Name: <input type="text" class="textbox" name="formatname" value="' + BattleLog.escapeHTML(details.name) + '" size="20" maxlength="40" /></label> ' +
 					'<button class="button" name="newDexFormat"><i class="fa fa-plus"></i> New format</button> ' +
@@ -137,6 +144,7 @@
 			if (details.locked) buf += '<p><small>Every dex has this ' + BattleLog.escapeHTML(details.name) + ', and it can\'t be changed.</small></p>';
 			buf += '</div><ul class="dexformattabs">';
 			for (var j = 0; j < FORMAT_TABS.length; j++) {
+				if (FORMAT_TABS[j][0] === 'random' && details.team !== 'random') continue;
 				buf += '<li><button class="button" name="showDexFormatList" value="' + FORMAT_TABS[j][0] + '">' + FORMAT_TABS[j][1] + '</button></li>';
 			}
 			buf += '</ul><ul class="dexformattabs dexformatsubtabs">';
@@ -186,16 +194,18 @@
 		showDexFormatList: function (kind) {
 			var $page = this.$('.dexformatpage');
 			if (kind === 'banlist') kind = this.dexFormatBanKind || 'ban';
-			if (kind !== 'rule') this.dexFormatBanKind = kind;
+			if (kind === 'random' && this.dexFormatDetails.team !== 'random') kind = 'rule';
+			var banKind = kind !== 'rule' && kind !== 'random';
+			if (banKind) this.dexFormatBanKind = kind;
 			this.dexFormatKind = kind;
-			$page.find('.dexformattabs button').removeClass('cur').filter('[value="' + kind + '"], [value="' + (kind === 'rule' ? 'rule' : 'banlist') + '"]').addClass('cur');
-			$page.find('.dexformatsubtabs').toggle(kind !== 'rule');
-			if (kind === 'rule' || kind === 'ban') {
+			$page.find('.dexformattabs button').removeClass('cur').filter('[value="' + kind + '"], [value="' + (banKind ? 'banlist' : kind) + '"]').addClass('cur');
+			$page.find('.dexformatsubtabs').toggle(banKind);
+			if (kind === 'rule' || kind === 'ban' || kind === 'random') {
 				var listEl = $page.find('.dexformatlist')[0];
 				this.dexLists = (this.dexLists || []).filter(function (other) { return other.el !== listEl; });
 				this.dexFormatSearch = null;
-				$page.find('.dexformatsearch').show().find('input').val('').attr('placeholder', kind === 'rule' ? "Search rulesets" : "Search banlist");
-				if (kind === 'rule') {
+				$page.find('.dexformatsearch').toggle(kind !== 'random').find('input').val('').attr('placeholder', kind === 'rule' ? "Search rulesets" : "Search banlist");
+				if (kind !== 'ban') {
 					this.renderDexFormatTree('');
 				} else {
 					this.renderDexFormatBans('');
@@ -291,9 +301,14 @@
 					(rule.desc ? ' <small class="ruletreedesc">' + BattleLog.sanitizeHTML(rule.desc) + '</small>' : '') +
 					(childBuf ? '<ul>' + childBuf + '</ul>' : '') + '</li>';
 			};
+			var random = this.dexFormatKind === 'random';
 			var buf = '';
-			for (var i = 0; i < tree.roots.length; i++) buf += renderNode(tree.roots[i], [], true);
+			for (var i = 0; i < tree.roots.length; i++) {
+				if (RANDOM_RULES.includes(tree.roots[i]) === random) buf += renderNode(tree.roots[i], [], true);
+			}
 			this.$('.dexformatlist').html(
+				(random ? '<p><button class="button" name="editDexRandbats"><i class="fa fa-pencil"></i> ' +
+					(details.gameType === 'doubles' ? "Doubles" : "Singles") + ' random sets</button></p>' : '') +
 				'<div class="ruletree"><strong>' + BattleLog.escapeFormat(details.id) + '</strong>' +
 				(buf ? '<ul>' + buf + '</ul>' : '<p><em>Nothing matches.</em></p>') + '</div>'
 			);
@@ -387,6 +402,22 @@
 				sourceEl: button,
 				pick: function (gameType) {
 					if (gameType !== details.gameType) room.saveDexFormat({ gameType: gameType });
+				}
+			});
+		},
+		editDexRandbats: function () {
+			this.randbatsType = this.dexFormatDetails.gameType === 'doubles' ? 'doubles' : 'singles';
+			this.showDexTab('randbats');
+		},
+		selectDexTeams: function (value, button) {
+			var room = this;
+			var details = this.dexFormatDetails;
+			var team = details.team === 'random' ? 'random' : 'players';
+			app.addPopup(DexModPopup, {
+				details: { mods: Object.keys(FORMAT_TEAMS).map(function (id) { return { id: id, name: FORMAT_TEAMS[id] }; }), mod: FORMAT_TEAMS[team] },
+				sourceEl: button,
+				pick: function (picked) {
+					if (picked !== team) room.saveDexFormat({ team: picked === 'random' ? 'random' : null });
 				}
 			});
 		},
