@@ -229,7 +229,7 @@
 				hash: layer.hash, dexid: layer.dexid, name: layer.name, mod: layer.mod, gen: gen,
 				modid: 'gen' + gen + 'dex' + layer.hash, species: {},
 				Pokedex: {}, Learnsets: {}, FormatsData: {}, Moves: {}, Abilities: {}, Items: {}, TypeChart: {},
-				sprites: {}, itemSprites: {}, typeSprites: {}, images: {}, origins: {}, evolutions: {}
+				sprites: {}, itemSprites: {}, typeSprites: {}, images: {}, origins: {}, evolutions: {}, missingSprites: layer.missingSprites || {}
 			};
 			for (var i = parents.length - 1; i >= 0; i--) merge(view, parents[i], true);
 			for (var k = parents.length - 1; k >= 0; k--) $.extend(view.evolutions, parents[k].evolutions);

@@ -577,7 +577,7 @@
 			if (image) buf += '<div class="dexcredits" style="display:none"></div>';
 			var buttons = (room.dexEditable ? '<button type="button" class="button" name="pickSprite" title="Upload"><i class="fa fa-upload"></i></button>' : '') +
 				(image ? '<button type="button" class="button" name="editCredits" title="Credits" style="display:none"><i class="fa fa-user-plus"></i></button>' : '') +
-				(image && room.dexEditable ? '<button type="button" class="button" name="clearSprite" title="Remove"><i class="fa fa-trash"></i></button>' : '');
+				((image || (view.missingSprites[data.kind === 'item' ? 'Items' : 'Pokedex'] || []).indexOf(id) >= 0) && room.dexEditable ? '<button type="button" class="button" name="clearSprite" title="Remove"><i class="fa fa-trash"></i></button>' : '');
 			if (buttons) buf += '<div class="dexspritebuttons">' + buttons + '</div>';
 			if (room.dexEditable) buf += '<input type="file" name="file" accept="image/png,image/gif" style="display:none" />';
 			this.$el.addClass('dexspritepopup').html(buf);
@@ -716,7 +716,7 @@
 			var image = DexViews.typeSprite(room.dexView, id);
 			var buf = '<div class="dexspriteview dexspriteview-type">' + Dex.getTypeIcon(data.name) + '</div><div class="dexspritebuttons">' +
 				'<button type="button" class="button" name="pickSprite" title="Upload"><i class="fa fa-upload"></i></button>' +
-				(image ? '<button type="button" class="button" name="clearSprite" title="Remove"><i class="fa fa-trash"></i></button>' : '') +
+				(image || (room.dexView.missingSprites.TypeChart || []).indexOf(id) >= 0 ? '<button type="button" class="button" name="clearSprite" title="Remove"><i class="fa fa-trash"></i></button>' : '') +
 				'</div><input type="file" name="file" accept="image/png,image/gif" style="display:none" />';
 			this.$el.addClass('dexspritepopup').html(buf);
 		},
