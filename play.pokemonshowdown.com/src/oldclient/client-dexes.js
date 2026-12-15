@@ -1354,7 +1354,7 @@
 	};
 
 	function dexLink(summary) {
-		return 'dex-' + toID(summary.name) + (summary.official ? '' : '-' + summary.id.slice(1)) +
+		return 'dex-' + toID(summary.name) + (/^gen\d$/.test(summary.id) ? '' : '-' + summary.id.slice(1)) +
 			(summary.visibility === 'private' && summary.password ? '-' + summary.password + 'pw' : '');
 	}
 
