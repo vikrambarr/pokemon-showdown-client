@@ -741,6 +741,7 @@
 					});
 					return result;
 				};
+				var moved = [];
 				(preparing ? anim : anim.steps).forEach(function (step) {
 					if (step.move !== undefined) {
 						moveAnim(step.move).anim(scene, step.on === 'attacker' ? [sprites[0], sprites[0]] : sprites);
@@ -749,6 +750,7 @@
 					} else if (step.sprite !== undefined) {
 						if (step.delay) sprite(step.sprite).delay(step.delay);
 						sprite(step.sprite).anim(pos(step.to), step.ease || 'linear');
+						if (moved.indexOf(sprite(step.sprite)) < 0) moved.push(sprite(step.sprite));
 					} else if (step.background !== undefined) {
 						var background = step.background;
 						if (Array.isArray(background)) background = 'linear-gradient(' + background[0] + ' 30%, ' + background[1] + ')';
@@ -758,6 +760,11 @@
 						scene.wait(step.wait);
 					}
 				});
+				if (preparing) return;
+				(Array.isArray(anim.prepare) ? anim.prepare : []).forEach(function (step) {
+					if (step.sprite !== undefined && moved.indexOf(sprite(step.sprite)) < 0) moved.push(sprite(step.sprite));
+				});
+				moved.forEach(function (each) { each.anim({ time: 300 }); });
 			};
 
 			var runMoveAnim = window.BattleScene.prototype.runMoveAnim;
