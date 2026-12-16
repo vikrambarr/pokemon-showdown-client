@@ -53,7 +53,7 @@
 				frame.srcdoc = '<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; ' +
 					'script-src \'sha256-' + hash + '\' blob: \'unsafe-eval\'; worker-src blob:"><script>' + BOOT + '</script>';
 				waiting.ready = resolve;
-				setTimeout(function () { reject(new Error("The tooltip frame didn't start.")); }, 10000);
+				setTimeout(function () { reject(new Error("The tooltip frame did not start.")); }, 10000);
 				document.body.appendChild(frame);
 			});
 		});
@@ -100,7 +100,7 @@
 				return fetchText(Dex.resourcePrefix + 'simbundle/index.json');
 			}).then(function (text) {
 				var name = JSON.parse(text)[view.mod];
-				if (!name) throw new Error("There's no sim bundle for " + view.mod + ".");
+				if (!name) throw new Error("No sim bundle found for " + view.mod + ".");
 				return fetchText(Dex.resourcePrefix + 'simbundle/' + name);
 			}).then(function (bundle) {
 				return ask({ mod: view.mod, bundle: bundle });
@@ -110,7 +110,7 @@
 		return Promise.all([bundles[view.mod], layersOf(view.hash, layers)]).then(function () {
 			return ask({ mod: view.mod, deadline: 10000, message: { hash: view.hash, layers: layers } });
 		}).then(function (result) {
-			if (!result || result.failed || result.crashed || result.timeout || result.error) throw new Error("The dex didn't build.");
+			if (!result || result.failed || result.crashed || result.timeout || result.error) throw new Error("The dex could not be built.");
 			return layers;
 		});
 	}

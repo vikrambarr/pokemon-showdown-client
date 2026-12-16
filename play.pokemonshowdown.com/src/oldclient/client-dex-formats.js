@@ -114,7 +114,7 @@
 			if (!this.dexFormatId) return;
 			var $page = this.$('.dexformatpage');
 			if (!details || details.id !== this.dexFormatId) {
-				if (!details) $page.find('em').text("That format isn't available.");
+				if (!details) $page.find('em').text("That format is not available.");
 				return;
 			}
 			this.dexFormatDetails = details;
@@ -379,7 +379,7 @@
 				else delete room.dexDraft.formats[formatid];
 				room.applyDexDraft();
 				if (room.dexFormat === formatid) room.showDexFormatDetails(details);
-				app.addPopup(Popup, { message: "That change doesn't work for the following reason:\n\n- " + err.message });
+				app.addPopup(Popup, { message: "That change was rejected for the following reason:\n\n- " + err.message });
 			});
 		},
 		selectDexMod: function (value, button) {

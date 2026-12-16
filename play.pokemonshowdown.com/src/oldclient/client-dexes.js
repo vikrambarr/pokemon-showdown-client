@@ -47,7 +47,7 @@
 			entry.timer = setTimeout(function () {
 				if (entry.tries < 3) return send();
 				delete requests[key];
-				entry.reject(new Error("The server didn't answer."));
+				entry.reject(new Error("The server did not respond."));
 			}, 10000);
 		};
 		send();
@@ -61,7 +61,7 @@
 		clearTimeout(entry.timer);
 		delete requests[key];
 		if (data.error || data.missing) {
-			entry.reject(new Error(data.error || "That doesn't exist."));
+			entry.reject(new Error(data.error || "That does not exist."));
 		} else {
 			entry.resolve(data);
 		}
@@ -782,7 +782,7 @@
 	function showSaveProblems(errors, stale) {
 		if (errors.length) {
 			app.addPopup(Popup, {
-				message: (errors.length === 1 ? "Your change wasn't saved for the following reason:" : "Your changes weren't saved for the following reasons:") +
+				message: (errors.length === 1 ? "Your change was rejected for the following reason:" : "Your changes were rejected for the following reasons:") +
 					"\n\n- " + errors.join('\n- ')
 			});
 		} else if (stale) {

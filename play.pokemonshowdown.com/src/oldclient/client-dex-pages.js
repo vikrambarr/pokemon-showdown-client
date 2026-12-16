@@ -226,7 +226,7 @@
 				script.onload = resolve;
 				script.onerror = function () {
 					learnsetsLoading = null;
-					reject(new Error("Learnsets couldn't be loaded."));
+					reject(new Error("Learnsets could not be loaded."));
 				};
 				document.body.appendChild(script);
 			});
@@ -521,7 +521,7 @@
 				callback: function (name) {
 					if (view.species[toID(name)]) return app.addPopup(Popup, { message: name + " is already in this dex." });
 					if (relation === 'forme' && name.indexOf(species.name + '-') !== 0) {
-						return app.addPopup(Popup, { message: name + " doesn't start with " + species.name + "-." });
+						return app.addPopup(Popup, { message: name + " does not start with \"" + species.name + "-\"." });
 					}
 					var fields = { name: name };
 					if (DexViews.custom.Pokedex[species.id]) {

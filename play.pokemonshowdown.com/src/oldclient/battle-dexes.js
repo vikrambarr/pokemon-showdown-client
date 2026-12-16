@@ -73,7 +73,7 @@
 			if (!DexViews.layers[hash]) {
 				DexViews.layers[hash] = new Promise(function (resolve, reject) {
 					$.getJSON(Dex.resourcePrefix + 'dexes/' + hash + '.json').done(resolve).fail(function () {
-						if (!dexid || !DexViews.query) return reject(new Error("The dex " + hash + " isn't available."));
+						if (!dexid || !DexViews.query) return reject(new Error("The dex " + hash + " is not available."));
 						DexViews.query(dexid).then(resolve, reject);
 					});
 				});

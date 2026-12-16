@@ -407,7 +407,7 @@
 		},
 		revokeDexToken: function () {
 			DexViews.ui.request('dextoken', 'revoke').then(function (data) {
-				app.addPopupMessage(data.revoked ? "Your git token is revoked." : "You don't have a git token.");
+				app.addPopupMessage(data.revoked ? "Your git token has been revoked." : "You do not have a git token.");
 			}, function (err) {
 				app.addPopupMessage(err.message);
 			});
@@ -1678,7 +1678,7 @@
 		worldDex: function (value, button) {
 			var summary = this.dexSummary;
 			if (!app.user.get('named')) {
-				app.addPopup(Popup, { message: "Log in to make dexes.", sourceEl: button });
+				app.addPopup(Popup, { message: "You must be logged in to make dexes.", sourceEl: button });
 				return;
 			}
 			app.addPopup(DexNamePopup, {
@@ -1718,7 +1718,7 @@
 			return '<p>' + Object.keys(failed).map(function (key) { return BattleLog.escapeHTML(failed[key]); }).join('<br />') + '</p>';
 		},
 		showDexProblems: function (value, target) {
-			app.addPopup(Popup, { htmlMessage: 'These changes couldn\'t be saved:' + this.dexProblemsHTML(), sourceEl: target });
+			app.addPopup(Popup, { htmlMessage: 'These changes could not be saved:' + this.dexProblemsHTML(), sourceEl: target });
 		},
 		leaveDex: function (sourceEl, callback) {
 			this.dexLeaving = callback;
@@ -1743,7 +1743,7 @@
 		},
 		newDex: function (sourceEl) {
 			if (!app.user.get('named')) {
-				app.addPopup(Popup, { message: "Log in to make dexes.", sourceEl: sourceEl });
+				app.addPopup(Popup, { message: "You must be logged in to make dexes.", sourceEl: sourceEl });
 				return;
 			}
 			app.addPopup(DexNamePopup, {
@@ -1949,7 +1949,7 @@
 			var quit = this.dexQuitting;
 			this.dexQuitting = null;
 			DexViews.ui.showSaveProblems(errors, answers.stale);
-			if (!errors.length && answers.skipped) app.addPopup(Popup, { message: "Some Pok\u00e9mon weren't added:\n\n- " + answers.skipped.join('\n- ') });
+			if (!errors.length && answers.skipped) app.addPopup(Popup, { message: "Some Pok\u00e9mon were not added:\n\n- " + answers.skipped.join('\n- ') });
 			if (answers.dexid !== this.dexid) return DexViews.ui.listDexes(answers.dexes);
 			if (answers.failed.length) {
 				var later = this.dexDraft;
@@ -2009,7 +2009,7 @@
 			}, function () {
 				if (summary) return;
 				app.removeRoom(self.id);
-				app.addPopup(Popup, { message: "There's no dex called \"" + dexid + "\"." });
+				app.addPopup(Popup, { message: "The dex \"" + dexid + "\" does not exist." });
 			});
 			return summary || null;
 		},
