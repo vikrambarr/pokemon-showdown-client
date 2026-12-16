@@ -22,6 +22,32 @@
 		};
 
 		var TYPE_CODES = { 1: 0, 2: 1, 0.5: 2, 0: 3 };
+		var STATUSES = { frb: 'Frostbitten', ptr: 'Petrified' };
+		var FIELDS = {
+			chessboard: '040404', mountain: '675B4F', darkcrystalcavern: '332E36', crystalcavern: '706280', snowymountain: 'F8F8F8', skyfield: 'CF6D08',
+			volcanictop: '370006', cave: '906E50', electricterrainfield: 'D1BF55', grassyterrainfield: '3FB623', mistyterrainfield: 'A86EA5',
+			bigtoparena: '693125', volcanicfield: '813232', swampfield: '7E5D4C', rainbowfield: '51C83E', corrosivefield: '56524F',
+			corrosivemistfield: 'CA3E92', desertfield: 'FFF5A2', icyfield: '21A5D0', rockyfield: '803936', forestfield: '5A8B56', factoryfield: '565662',
+			shortcircuitfield: '000000', wasteland: '4C3340', beach: 'ECC6A0', watersurface: '7FF7F7', underwater: '1048B0', glitchfield: 'FFFFFF',
+			murkwatersurface: '86636E', blessedfield: 'BB9B74', deepearth: '181620', fairytalefield: 'F8CDEC', dragonsden: 'C40A00', flowergarden1: '533F13',
+			flowergarden2: '533F13', flowergarden3: '533F13', flowergarden4: '533F13', flowergarden5: '533F13', starlightarena: '162C3A', newworld: '030000',
+			inversefield: '161616', psychicterrainfield: 'A26DB6', dimensionalfield: '000000', frozendimensionalfield: '7A8CB3', hauntedfield: '211634',
+			corruptedcave: '34682E', bewitchedwoods: '0E1A23', colosseum: '3C2B26', infernalfield: '57000D', concertvenue1: '160613', concertvenue2: '160613',
+			concertvenue3: '160613', concertvenue4: '160613', backalley: '00000D', city: '34302C', deuxfinalis: 'FDFDFD'
+		};
+		var FIELD_WEATHER = {
+			mountain: ['sunnyday'], snowymountain: ['sunnyday', 'hail', 'snowscape'], desertfield: ['sunnyday', 'sandstorm'],
+			skyfield: ['sunnyday', 'raindance', 'sandstorm', 'hail', 'snowscape'], icyfield: ['hail', 'snowscape'], beach: ['sandstorm'],
+			frozendimensionalfield: ['hail']
+		};
+		var FIELD_SIDE = {
+			mountain: { tailwind: 6 }, snowymountain: { tailwind: 6 }, volcanictop: { tailwind: 6 }, skyfield: { tailwind: 8 },
+			desertfield: { arenitewall: 8 }, rockyfield: { arenitewall: 8 }, beach: { arenitewall: 8 }
+		};
+		var FIELD_PSEUDO = {
+			chessboard: ['trickroom'], starlightarena: ['trickroom', 'magicroom', 'wonderroom'], newworld: ['trickroom', 'magicroom', 'wonderroom'],
+			psychicterrainfield: ['trickroom', 'magicroom', 'wonderroom', 'gravity'], forestfield: ['grassyterrain'], bewitchedwoods: ['grassyterrain']
+		};
 
 		var TYPES = [
 			'normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel',
@@ -501,6 +527,19 @@
 			return dex && dex.dexView || null;
 		}
 
+		function isRejuvenation(dex) {
+			return !!viewOf(dex) && /rejuvenation/.test(viewOf(dex).mod);
+		}
+
+		function fieldOf(battle) {
+			var field = '';
+			if (!isRejuvenation(battle.dex)) return field;
+			for (var i = 0; i < battle.pseudoWeather.length; i++) {
+				if (FIELDS[toID(battle.pseudoWeather[i][0])]) field = toID(battle.pseudoWeather[i][0]);
+			}
+			return field;
+		}
+
 		var getSpriteData = Dex.getSpriteData;
 		Dex.getSpriteData = function (pokemon, isFront, options) {
 			var spriteData = getSpriteData.apply(this, arguments);
@@ -644,10 +683,34 @@
 		var runMinor = Battle.prototype.runMinor;
 		Battle.prototype.runMinor = function (args, kwArgs) {
 			runMinor.apply(this, arguments);
-			if (args[0] === '-status' && args[2] === 'frb') {
+			if (args[0] === '-status' && STATUSES[args[2]]) {
 				var poke = this.getPokemon(args[1]);
-				if (poke) this.scene.resultAnim(poke, 'Frostbitten', 'frb');
+				if (poke) this.scene.resultAnim(poke, STATUSES[args[2]], args[2]);
 			}
+			if (!isRejuvenation(this.dex)) return;
+			var field = fieldOf(this);
+			var id = Dex.getEffect(args[0] === '-sidestart' ? args[2] : args[1]).id;
+			if (args[0] === '-fieldstart') {
+				for (var i = 0; i < this.pseudoWeather.length; i++) {
+					var weather = this.pseudoWeather[i];
+					if (toID(weather[0]) !== id) continue;
+					if (FIELDS[id] || id + 'field' === field) weather[1] = weather[2] = 0;
+					if (FIELD_PSEUDO[field] && FIELD_PSEUDO[field].indexOf(id) >= 0) {
+						weather[1] = 8;
+						weather[2] = 0;
+					}
+				}
+			} else if (args[0] === '-weather' && !kwArgs.upkeep && FIELD_WEATHER[field] && FIELD_WEATHER[field].indexOf(this.weather) >= 0) {
+				this.weatherTimeLeft = 8;
+				this.weatherMinTimeLeft = 0;
+			} else if (args[0] === '-weather' && !kwArgs.upkeep && !kwArgs.from && this.weather === 'deltastream' && FIELD_SIDE[field]) {
+				this.weatherTimeLeft = FIELD_SIDE[field].tailwind || 0;
+			} else if (args[0] === '-sidestart' && (FIELD_SIDE[field] && FIELD_SIDE[field][id] || id === 'arenitewall')) {
+				this.getSide(args[1]).sideConditions[id][2] = FIELD_SIDE[field] && FIELD_SIDE[field][id] || 5;
+			} else {
+				return;
+			}
+			this.scene.updateWeather();
 		};
 
 		whenLoaded(['BattleSearch'], function () {
@@ -795,7 +858,42 @@
 			var updateStatbar = window.PokemonSprite.prototype.updateStatbar;
 			window.PokemonSprite.prototype.updateStatbar = function (pokemon) {
 				updateStatbar.apply(this, arguments);
-				if (pokemon.status === 'frb' && this.$statbar) this.$statbar.find('.status').prepend('<span class="frb">FRB</span> ');
+				if (STATUSES[pokemon.status] && this.$statbar) {
+					this.$statbar.find('.status').prepend('<span class="' + pokemon.status + '">' + pokemon.status.toUpperCase() + '</span> ');
+				}
+			};
+		});
+
+		whenLoaded(['BattleScene'], function () {
+			var updateWeather = window.BattleScene.prototype.updateWeather;
+			window.BattleScene.prototype.updateWeather = function () {
+				var field = fieldOf(this.battle);
+				var weathers = this.battle.pseudoWeather;
+				if (field) {
+					this.battle.pseudoWeather = weathers.filter(function (weather) { return FIELDS[toID(weather[0])]; }).concat(
+						weathers.filter(function (weather) { return !FIELDS[toID(weather[0])]; })
+					);
+					weathers = this.battle.pseudoWeather;
+				}
+				updateWeather.apply(this, arguments);
+				if (!this.animating || !field && !this.$field) return;
+				if (!this.$field || !this.$field.parent().length) this.$field = $('<div class="weather"></div>').insertBefore(this.$terrain);
+				this.$frame.toggleClass('fielded', !!field);
+				this.$field.css({
+					background: field ? '#' + FIELDS[field] + ' url(' + Dex.resourcePrefix + 'fx/fields/' + field + '.png) no-repeat scroll left top' : '',
+					opacity: !field ? 0 : FIELDS[toID(weathers[weathers.length - 1][0])] ? 0.5 : 0.35
+				});
+			};
+		});
+
+		whenLoaded(['BattleText'], function () {
+			window.BattleText.en.Default.ptr = {
+				start: "  {POKEMON} was petrified!",
+				startFromItem: "  {POKEMON} was petrified by the {ITEM}!",
+				alreadyStarted: "  {POKEMON} is already petrified!",
+				end: "  {POKEMON} was cured of petrification!",
+				endFromItem: "  {POKEMON}'s {ITEM} cured its petrification!",
+				damage: "  {POKEMON}'s HP was drained by petrification!"
 			};
 		});
 
@@ -804,6 +902,10 @@
 			'.statbar span.frb { padding: 1px 2px; border: 0; border-radius: 3px; background: #009AA4; color: #FFFFFF; }\n' +
 			'.battle .frbresult strong { color: #FFFFFF; background: #009AA4; }\n' +
 			'.status.frb { background: #009AA4; }\n' +
+			'.statbar span.ptr { padding: 1px 2px; border: 0; border-radius: 3px; background: #7D7D7D; color: #FFFFFF; }\n' +
+			'.battle .ptrresult strong { color: #FFFFFF; background: #7D7D7D; }\n' +
+			'.status.ptr { background: #7D7D7D; }\n' +
+			'.fielded .electricterrainweather, .fielded .grassyterrainweather, .fielded .mistyterrainweather, .fielded .psychicterrainweather { opacity: 0.5 !important; }\n' +
 			'.newmoonweather { background: #594276 url(' + Dex.resourcePrefix + 'fx/weather-newmoon.png) no-repeat scroll left top; color: #5a365b; }\n' +
 			'.thunderstormweather { background: #594276 url(' + Dex.resourcePrefix + 'fx/weather-thunderstorm.png) no-repeat scroll left top; color: #5a365b; }\n' +
 			'.falloutweather { background: #594276 url(' + Dex.resourcePrefix + 'fx/weather-fallout.png) no-repeat scroll left top; color: #5a365b; }\n' +

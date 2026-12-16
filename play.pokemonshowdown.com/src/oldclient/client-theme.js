@@ -95,6 +95,8 @@
 		this.$('.bglist').eq(1).prepend(buf);
 	};
 
+	var REJUVENATION_BACKDROPS = ['blacksteepindoor', 'blacksteepoutdoor', 'concert4', 'goldforests', 'time'];
+
 	function isMariomon(scene) {
 		var view = scene.battle.dex.dexView;
 		return !!view && /mariomon/.test(view.mod);
@@ -106,6 +108,8 @@
 		var bg = this.backdropImage;
 		if (isMariomon(this)) {
 			bg = 'fx/backdrops/bg-' + BACKDROPS[this.numericId % BACKDROPS.length] + '.png';
+		} else if (this.battle.dex.dexView && /rejuvenation/.test(this.battle.dex.dexView.mod)) {
+			bg = 'fx/backdrops/bg-' + REJUVENATION_BACKDROPS[this.numericId % REJUVENATION_BACKDROPS.length] + '.png';
 		} else if (bg.indexOf('sprites/gen6bgs/') === 0) {
 			bg = 'fx/' + BattleBackdropsFive[this.numericId % BattleBackdropsFive.length];
 		}

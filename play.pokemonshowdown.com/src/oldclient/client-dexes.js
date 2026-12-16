@@ -244,7 +244,7 @@
 					searchShow: !!data.ladder, challengeShow: true, tournamentShow: true, rated: !!data.ladder,
 					isTeambuilderFormat: data.name.slice(-11) !== 'Custom Game', teambuilderFormat: '',
 					gen: summary.gen, mod: view ? view.modid : 'gen' + summary.gen, dexid: summary.id,
-					isChampions: /^champions/.test(data.mod), teambuilderLevel: /^champions/.test(data.mod) ? 50 : null
+					isChampions: /^champions/.test(data.mod) && !data.evs, teambuilderLevel: /^champions/.test(data.mod) && !data.evs ? 50 : null
 				});
 				format.id = data.id;
 				if (Dex.formats.cache[data.id]) {
