@@ -1221,7 +1221,7 @@
 			this.$('.dextabempty').toggle(types).empty();
 			if (types) this.refreshDexTypes();
 			this.$('.dexformatpage').toggle(formats);
-			if (pokemon) this.dexSearch.updateScroll();
+			if (pokemon) this.redrawDexRandbats();
 			if (formats && this.dexFormatId !== this.dexFormat) this.openDexFormat(this.dexFormat);
 			if (formats && this.dexFormatSearch) this.dexFormatSearch.updateScroll();
 			var table = this.dexSummary.counts[this.dexTab] && this.dexSummary.counts[this.dexTab].table;
