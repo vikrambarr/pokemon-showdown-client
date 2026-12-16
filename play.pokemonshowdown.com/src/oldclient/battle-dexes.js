@@ -605,6 +605,7 @@
 			return mod.apply(this, arguments);
 		};
 
+		var tooltipsLoading = null;
 		var runMajor = Battle.prototype.runMajor;
 		Battle.prototype.runMajor = function (args, kwArgs, preempt) {
 			var gen = args[0] === 'gen' && parseInt(args[1], 10);
@@ -624,6 +625,9 @@
 			var hash = args[1];
 			if (DexViews.views[hash]) {
 				this.dex = DexViews.views[hash].dex;
+				if (!tooltipsLoading && window.BattleRoom && window.Worker && window.crypto && crypto.subtle) {
+					tooltipsLoading = $.ajax({ url: Dex.resourcePrefix + 'js/oldclient/battle-dex-tooltips.js', dataType: 'script', cache: true });
+				}
 				return;
 			}
 			if (DexViews.failed[hash]) {
