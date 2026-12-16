@@ -436,7 +436,7 @@
 			if (key === 'name') continue;
 			var value = fields[key];
 			var old = saved ? saved[key] : undefined;
-			if (!whole && $.isPlainObject(value) && ['megaStone', 'boosts', 'boost'].indexOf(key) < 0) {
+			if (!whole && $.isPlainObject(value) && ['megaStone', 'boosts', 'boost', 'anim'].indexOf(key) < 0) {
 				pruneSame(value, $.isPlainObject(old) ? old : {});
 				if ($.isEmptyObject(value)) delete fields[key];
 			} else if (JSON.stringify(value === null ? undefined : value) === JSON.stringify(old === null ? undefined : old)) {

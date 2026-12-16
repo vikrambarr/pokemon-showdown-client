@@ -257,7 +257,7 @@
 				if (value === null && !keepNull) {
 					delete target[key];
 				} else if ($.isPlainObject(value)) {
-					var merged = $.isPlainObject(target[key]) && ['megaStone', 'boosts', 'boost'].indexOf(key) < 0 ? $.extend({}, target[key]) : {};
+					var merged = $.isPlainObject(target[key]) && ['megaStone', 'boosts', 'boost', 'anim'].indexOf(key) < 0 ? $.extend({}, target[key]) : {};
 					target[key] = mergeEffect(merged, value, keepNull);
 				} else {
 					target[key] = value;
