@@ -669,16 +669,117 @@
 			};
 		});
 
-		whenLoaded(['BattleScene', 'BattleMoveAnims'], function () {
+		whenLoaded(['BattleScene', 'BattleMoveAnims', 'BattleEffects'], function () {
+			var has = function (object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
+			var number = function (min, max) {
+				return function (value) { return typeof value === 'number' && value >= min && value <= max; };
+			};
+			var oneOf = function (options) { return function (value) { return options.indexOf(value) >= 0; }; };
+			var exact = function (fields, required) {
+				return function (value) {
+					if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+					for (var i = 0; i < required.length; i++) {
+						if (value[required[i]] === undefined) return false;
+					}
+					for (var key in value) {
+						if (!has(fields, key) || !fields[key](value[key])) return false;
+					}
+					return true;
+				};
+			};
+			var time = number(0, 3000);
+			var offset = number(-600, 600);
+			var scale = number(0, 6);
+			var who = oneOf(['attacker', 'defender']);
+			var ease = oneOf(['linear', 'swing', 'decel', 'accel', 'ballistic', 'ballistic2', 'ballistic2Back', 'ballistic2Under', 'ballisticUp']);
+			var after = oneOf(['fade', 'explode']);
+			var color = function (value) { return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value); };
+			var moveName = function (value) { return typeof value === 'string'; };
+			var place = exact({
+				of: who, x: offset, left: offset, y: offset, z: offset, scale: scale, xscale: scale, yscale: scale, opacity: number(0, 1), time: time
+			}, ['of']);
+			var at = function (value) { return place(value) && (value.x === undefined || value.left === undefined); };
+			var STEPS = {
+				move: exact({ move: moveName, on: who }, []),
+				effect: exact({
+					effect: function (value) { return typeof value === 'string' && has(BattleEffects, value) && !!BattleEffects[value].url; },
+					from: at, to: at, ease: ease, after: after
+				}, ['from', 'to']),
+				copy: exact({ copy: who, from: at, to: at, ease: ease, after: after }, ['from', 'to']),
+				sprite: exact({ sprite: who, to: at, ease: ease, delay: time }, ['to']),
+				background: exact({
+					background: function (value) {
+						if (Array.isArray(value)) return value.length === 2 && color(value[0]) && color(value[1]);
+						return color(value) || exact({ fx: oneOf(['bg-space.jpg', 'weather-electricterrain.png', 'weather-hail.png',
+							'weather-psychicterrain.png', 'weather-raindance.jpg', 'weather-sunnyday.jpg', 'weather-trickroom.png']) }, ['fx'])(value);
+					},
+					duration: time, opacity: number(0, 1), delay: time
+				}, ['duration']),
+				wait: exact({ wait: time }, [])
+			};
+			var steps = function (value) {
+				return Array.isArray(value) && value.length <= 32 && value.every(function (step) {
+					var kinds = Object.keys(STEPS).filter(function (kind) { return step && typeof step === 'object' && has(step, kind); });
+					return kinds.length === 1 && STEPS[kinds[0]](step);
+				});
+			};
+			var checkAnim = function (anim) {
+				if (typeof anim === 'string') return true;
+				if (!exact({ steps: steps, prepare: function (value) { return moveName(value) || steps(value); } }, ['steps'])(anim)) return false;
+				var all = anim.steps.concat(Array.isArray(anim.prepare) ? anim.prepare : []);
+				return anim.steps.length > 0 && all.length <= 32 && all.filter(function (step) { return step.move !== undefined; }).length <= 3;
+			};
+			var moveAnim = function (id) { return has(BattleMoveAnims, id) ? BattleMoveAnims[id] : BattleMoveAnims['tackle']; };
+			var playAnim = function (scene, anim, sprites, preparing) {
+				if (typeof anim === 'string') return ((preparing && moveAnim(anim).prepareAnim) || moveAnim(anim).anim)(scene, sprites);
+				var sprite = function (name) { return name === 'attacker' ? sprites[0] : sprites[1]; };
+				var pos = function (at) {
+					var of = sprite(at.of);
+					var result = { x: at.left !== undefined ? of.leftof(at.left) : of.x + (at.x || 0), y: of.y + (at.y || 0), z: of.behind(at.z || 0) };
+					['scale', 'xscale', 'yscale', 'opacity', 'time'].forEach(function (key) {
+						if (at[key] !== undefined) result[key] = at[key];
+					});
+					return result;
+				};
+				(preparing ? anim : anim.steps).forEach(function (step) {
+					if (step.move !== undefined) {
+						moveAnim(step.move).anim(scene, step.on === 'attacker' ? [sprites[0], sprites[0]] : sprites);
+					} else if (step.effect !== undefined || step.copy !== undefined) {
+						scene.showEffect(step.copy ? sprite(step.copy).sp : step.effect, pos(step.from), pos(step.to), step.ease || 'linear', step.after);
+					} else if (step.sprite !== undefined) {
+						if (step.delay) sprite(step.sprite).delay(step.delay);
+						sprite(step.sprite).anim(pos(step.to), step.ease || 'linear');
+					} else if (step.background !== undefined) {
+						var background = step.background;
+						if (Array.isArray(background)) background = 'linear-gradient(' + background[0] + ' 30%, ' + background[1] + ')';
+						if (background.fx) background = "url('" + Dex.fxPrefix + background.fx + "')";
+						scene.backgroundEffect(background, step.duration, step.opacity === undefined ? 1 : step.opacity, step.delay || 0);
+					} else {
+						scene.wait(step.wait);
+					}
+				});
+			};
+
 			var runMoveAnim = window.BattleScene.prototype.runMoveAnim;
 			window.BattleScene.prototype.runMoveAnim = function (moveid, participants) {
 				var view = viewOf(this.battle.dex);
-				var animations = view && view.Moves[moveid] && view.Moves[moveid].animations;
-				if (!animations || !this.animating || this.acceleration >= 3) return runMoveAnim.apply(this, arguments);
+				var anim = view && view.Moves[moveid] && view.Moves[moveid].anim;
+				if (!anim || !this.animating || this.acceleration >= 3 || !checkAnim(anim)) return runMoveAnim.apply(this, arguments);
 				var sprites = participants.map(function (pokemon) { return pokemon.sprite; });
-				for (var i = 0; i < animations.length; i++) {
-					(BattleMoveAnims[animations[i]] || BattleMoveAnims['tackle']).anim(this, sprites);
+				playAnim(this, anim, [sprites[0], sprites[1] || sprites[0]].concat(sprites.slice(2)));
+			};
+			var runPrepareAnim = window.BattleScene.prototype.runPrepareAnim;
+			window.BattleScene.prototype.runPrepareAnim = function (moveid, attacker, defender) {
+				if (!this.animating || this.acceleration >= 3) return;
+				var view = viewOf(this.battle.dex);
+				var anim = view && view.Moves[moveid] && view.Moves[moveid].anim;
+				if (anim && checkAnim(anim)) {
+					var prepare = typeof anim === 'string' ? moveAnim(anim).prepareAnim && anim : anim.prepare;
+					if (prepare) playAnim(this, prepare, [attacker.sprite, defender.sprite], true);
+					return;
 				}
+				if (!has(BattleMoveAnims, moveid)) return;
+				return runPrepareAnim.apply(this, arguments);
 			};
 		});
 

@@ -123,7 +123,7 @@
 	var SENTENCES = {
 		Moves: [
 			["Animation", [
-				['animations', "Plays ___ then ___", function (field, data, room) { return 'Plays ' + field('animations', 'animations', defaultAnimations(room.dexEffect.id)); }, false, "Animation"]
+				['anim', "Plays ___ then ___", function (field, data, room) { return 'Plays ' + field('anim', 'animations', defaultAnimations(room.dexEffect.id)); }, false, "Animation"]
 			]],
 			["Damage", [
 				[DAMAGE_STATS, "Attacks with ___ ___ against ___ ___", function (field, data, room) { return room.dexDamageStatsHTML(data); }, false, "Damage"],
@@ -389,7 +389,7 @@
 	function attributeSummary(entry, data) {
 		if (entry[0] === 'secondaries') return secondaryList(data).map(secondaryText).join('; ');
 		if (entry[0] === 'critRatio willCrit') return data.willCrit ? "Always" : "Stage " + (data.critRatio || 1);
-		if (entry[0] === 'animations') return (data.animations || []).map(summaryName).join(", ");
+		if (entry[0] === 'anim') return data.anim && !animMoves(data.anim) ? "Custom steps" : (animMoves(data.anim) || []).map(summaryName).join(", ");
 		if (entry[0] === 'megaStone') return megaText(data.megaStone, " \u2192 ");
 		if (entry[0] === Z_MOVE) return zMoveText([data.zMove, data.zMoveType, data.zMoveFrom], " \u2192 ");
 		if (entry[0] === 'ignoreImmunity') {
@@ -425,6 +425,13 @@
 		});
 	}
 
+	function animMoves(anim) {
+		if (typeof anim === 'string') return [anim];
+		if (!anim || anim.prepare || !Array.isArray(anim.steps) || anim.steps.length > 2) return null;
+		var moves = anim.steps.map(function (step) { return Object.keys(step).length === 1 && step.move; });
+		return moves.every(Boolean) ? moves : null;
+	}
+
 	function defaultAnimations(id) {
 		var anims = window.BattleMoveAnims;
 		if (!anims || !anims[id]) return ['tackle'];
@@ -442,7 +449,7 @@
 		if (control === 'flag') return value ? options[1] : options[0];
 		var choice = control === 'select' && Array.isArray(options) && options.filter(function (entry) { return Array.isArray(entry) && String(entry[0]) === String(value); })[0];
 		if (choice) return choice[1];
-		if (control === 'animations') value = value || options;
+		if (control === 'animations') value = value ? animMoves(value) || "Custom steps" : options;
 		if (control === 'immunity') {
 			var ignores = blank(value) ? options : value;
 			if (!ignores) return "Respects type immunities";
@@ -540,7 +547,8 @@
 			return '<select class="button' + cls + '" data-default="' + options[1] + '">' + optionsHTML(options[0], blank(value) ? options[1] : value) + '</select>';
 		case 'animations':
 			var moves = animationOptions();
-			var animations = Array.isArray(value) ? value : options;
+			var animations = value ? animMoves(value) : options;
+			if (!animations) return "custom steps";
 			return '<select class="button dexsearch' + cls + '" data-default="' + options.join(' ') + '">' + optionsHTML(moves, animations[0], '&mdash;') + '</select> then ' +
 				'<select class="button dexsearch' + cls + '">' + optionsHTML(moves, animations[1], '&mdash;') + '</select>';
 		case 'names':
@@ -701,7 +709,8 @@
 			return { zMove: source[1] && inputs.eq(1).val() || null, zMoveType: null, zMoveFrom: source[1] || null };
 		case 'animations':
 			var chosen = inputs.map(function () { return this.value; }).get().filter(Boolean);
-			return chosen.length && chosen.join(' ') !== inputs.first().attr('data-default') ? chosen : null;
+			if (!chosen.length || chosen.join(' ') === inputs.first().attr('data-default')) return null;
+			return chosen.length > 1 ? { steps: chosen.map(function (move) { return { move: move }; }) } : chosen[0];
 		case 'secondaries':
 			return $wrap.find('.dexsecondary').map(function () {
 				var secondary = {};
@@ -1486,7 +1495,7 @@
 					overrideOffensiveStat: CODE.choice(STATS.slice(1, 6)), overrideDefensiveStat: CODE.choice(STATS.slice(1, 6)),
 					overrideOffensivePokemon: CODE.choice(['target', 'source']), overrideDefensivePokemon: CODE.choice(['target', 'source']),
 					damage: CODE.json('level'), ohko: CODE.json(true),
-					animations: CODE.list(CODE.search(function () { return animationOptions(); }), 1, 2)
+					anim: CODE.json('tackle')
 				},
 				Abilities: { flags: flags('Abilities'), suppressWeather: CODE.bool() },
 				Items: {
