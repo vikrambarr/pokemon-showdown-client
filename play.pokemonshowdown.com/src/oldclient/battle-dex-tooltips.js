@@ -310,7 +310,7 @@
 	};
 	Tooltips.getMoveBasePower = function (move, moveType, value, target) {
 		var values = valuesOf(this.battle, identOf(value), move);
-		var basePower = values && only(values.basePower, target);
+		var basePower = values ? only(values.basePower, target) : undefined;
 		if (basePower === undefined) return getMoveBasePower.apply(this, arguments);
 		value.reset(basePower);
 		return value;
@@ -324,7 +324,7 @@
 	Tooltips.getMoveEffectiveness = function (source, move, attackType, category, target) {
 		var upstream = getMoveEffectiveness.apply(this, arguments);
 		var values = valuesOf(this.battle, source && source.ident, move);
-		var effectiveness = values && target && values.effectiveness[target.ident];
+		var effectiveness = values && target ? values.effectiveness[target.ident] : undefined;
 		if (upstream === null || effectiveness === undefined || TARGETS.indexOf(move.target) >= 0) return upstream;
 		return effectiveness;
 	};
