@@ -205,6 +205,7 @@
 			'input textarea[name=description]': 'queueDexDescription',
 			'change textarea[name=description]': 'saveDexDescription',
 			'submit form': 'submitForm',
+			'change input[name=zip]': 'uploadDexZip',
 			'click .username': 'clickUsername'
 		},
 		initialize: function (data) {
@@ -219,6 +220,14 @@
 			buf += '<p><label class="checkbox"><input type="checkbox" name="public"' + (summary.visibility === 'public' ? ' checked' : '') + locked + ' /> Public (anyone can find it)</label></p>';
 			buf += '<p><span class="label">World:</span><span class="dexworld">' + this.worldHTML() + '</span></p>';
 			buf += '<p><span class="label">Editors:</span><span class="dexeditors">' + this.editorsHTML() + '</span></p>';
+			if (/^d\d+$/.test(summary.id)) {
+				buf += '<p><span class="label">Files:</span><button type="button" class="button" name="downloadDexZip"><i class="fa fa-download"></i> Download</button>';
+				if (DexViews.ui.canEdit(summary)) {
+					buf += ' <button type="button" class="button" name="chooseDexZip"><i class="fa fa-upload"></i> Upload</button><input type="file" name="zip" accept=".zip,application/zip" style="display:none" />';
+					buf += '<br /><button type="button" class="button" name="makeDexToken">New git token</button> <button type="button" class="button" name="revokeDexToken">Revoke git token</button>';
+				}
+				buf += '</p>';
+			}
 			buf += '<p><label class="label">Description:<br /><textarea class="textbox" name="description" rows="4" maxlength="512">' +
 				BattleLog.escapeHTML(summary.description || '') + '</textarea></label></p></form>';
 			buf += '<div class="dexrest">' + this.dexRestHTML() + '</div>';
@@ -349,6 +358,62 @@
 					if (names[i]) avatars[toID(names[i])] = person.avatar;
 				});
 				if (app.popups.indexOf(popup) >= 0) popup.render();
+			});
+		},
+		zipURL: function (ticket) {
+			return '/git/' + toID(this.room.curSummary.name) + '-' + this.room.curSummary.id.slice(1) + '.zip' + (ticket ? '?ticket=' + ticket : '');
+		},
+		downloadDexZip: function () {
+			var self = this;
+			if (!DexViews.ui.canEdit(this.room.curSummary)) return void (location.href = this.zipURL());
+			DexViews.ui.request('dextoken', 'ticket').then(function (data) {
+				location.href = self.zipURL(data.ticket);
+			}, function (err) {
+				app.addPopupMessage(err.message);
+			});
+		},
+		chooseDexZip: function () {
+			this.$('input[name=zip]').click();
+		},
+		uploadDexZip: function (e) {
+			var self = this;
+			var file = e.currentTarget.files[0];
+			e.currentTarget.value = '';
+			if (!file) return;
+			DexViews.ui.request('dextoken', 'ticket').then(function (data) {
+				return fetch(self.zipURL(data.ticket), { method: 'POST', body: file });
+			}).then(function (response) {
+				return response.text().then(function (text) {
+					app.addPopupMessage(response.ok ? "Uploaded." : text);
+				});
+			}, function (err) {
+				app.addPopupMessage(err.message);
+			});
+		},
+		makeDexToken: function (value, button) {
+			var url = location.protocol + '//' + location.host + this.zipURL().replace(/\.zip$/, '.git');
+			app.addPopup(DexConfirmPopup, {
+				message: 'Make a new git token? It replaces your old one.',
+				button: "Make token",
+				sourceEl: button,
+				sourcePopup: this,
+				callback: function () {
+					DexViews.ui.request('dextoken', '').then(function (data) {
+						app.addPopup(Popup, {
+							htmlMessage: 'Your git token, shown only this once:<br /><code>' + BattleLog.escapeHTML(data.token) + '</code><br /><br />' +
+								'Clone with <code>git clone ' + BattleLog.escapeHTML(url) + '</code>, using your username and this token as the password.'
+						});
+					}, function (err) {
+						app.addPopupMessage(err.message);
+					});
+				}
+			});
+		},
+		revokeDexToken: function () {
+			DexViews.ui.request('dextoken', 'revoke').then(function (data) {
+				app.addPopupMessage(data.revoked ? "Your git token is revoked." : "You don't have a git token.");
+			}, function (err) {
+				app.addPopupMessage(err.message);
 			});
 		},
 		deleteDex: function () {
