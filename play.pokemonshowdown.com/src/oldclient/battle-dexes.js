@@ -102,6 +102,8 @@
 			return DexViews.loading[hash];
 		}
 
+		var escaping = false;
+
 		function within(view, fn, self, args) {
 			var previous = DexViews.current;
 			DexViews.current = view;
@@ -390,7 +392,8 @@
 				var table = { Move: view.Moves, Ability: view.Abilities, Item: view.Items }[effect && effect.effectType];
 				var data = table && table[effect.id];
 				if (!data || !(data.desc || data.shortDesc)) return getText(effect, lang);
-				return { name: effect.name, desc: data.desc || data.shortDesc, shortDesc: data.shortDesc || data.desc };
+				var escape = escaping ? BattleLog.escapeHTML : function (text) { return text; };
+				return { name: effect.name, desc: escape(data.desc || data.shortDesc), shortDesc: escape(data.shortDesc || data.desc) };
 			};
 			return dex;
 		}
@@ -656,7 +659,13 @@
 		whenLoaded(['BattleTooltips'], function () {
 			var showTooltip = window.BattleTooltips.prototype.showTooltip;
 			window.BattleTooltips.prototype.showTooltip = function () {
-				return within(viewOf(this.battle && this.battle.dex), showTooltip, this, arguments);
+				var previous = escaping;
+				escaping = true;
+				try {
+					return within(viewOf(this.battle && this.battle.dex), showTooltip, this, arguments);
+				} finally {
+					escaping = previous;
+				}
 			};
 		});
 
