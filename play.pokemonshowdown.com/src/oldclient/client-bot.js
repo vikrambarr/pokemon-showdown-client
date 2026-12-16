@@ -491,7 +491,7 @@
 			buf += '<p><label class="label">Bot\'s team:</label>' + this.renderBotTeam(format, $(team).val()) + '</p>';
 			if (!this.fromSettings) buf += '<div class="strength"></div>';
 			buf += '<p><label class="checkbox"><input type="checkbox" name="analysis"' + (Storage.prefs('botanalysis') !== false ? ' checked' : '') + ' /> Show bot logs</label></p>';
-			buf += '<p><label class="checkbox" title="You and the bot see each other\'s Pokémon, moves, items, abilities and Tera Types from the start"><input type="checkbox" name="sheets"' + (Storage.prefs('botsheets') ? ' checked' : '') + ' /> Open team sheets</label></p>';
+			buf += '<p><label class="checkbox" title="Both teams are shown from the start"><input type="checkbox" name="sheets"' + (Storage.prefs('botsheets') ? ' checked' : '') + ' /> Open team sheets</label></p>';
 			buf += '<p class="status"></p>';
 			buf += '<p class="buttonbar" style="margin-top:12px"><button type="submit" class="button"><strong>Battle!</strong></button> ' + (this.fromSettings ? '' : '<button type="button" name="settings" class="button"><i class="fa fa-cog"></i> Bot settings</button> ') + '<button type="button" name="close" class="button">Cancel</button></p>';
 			buf += '</form>';

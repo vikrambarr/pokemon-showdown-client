@@ -521,7 +521,7 @@
 				callback: function (name) {
 					if (view.species[toID(name)]) return app.addPopup(Popup, { message: name + " is already in this dex." });
 					if (relation === 'forme' && name.indexOf(species.name + '-') !== 0) {
-						return app.addPopup(Popup, { message: "A forme's name is its base species, a dash, then the forme, like \"" + species.name + "-Delta\"." });
+						return app.addPopup(Popup, { message: name + " doesn't start with " + species.name + "-." });
 					}
 					var fields = { name: name };
 					if (DexViews.custom.Pokedex[species.id]) {
@@ -992,7 +992,7 @@
 			buf += '</div></div>';
 			buf += '<div class="setrow setrow-abilities">';
 			var noAbilities = view.gen <= 2;
-			buf += '<div class="setcell"><label>Abilities</label><div class="textbox dexchipbox dexabilitybox' + (noAbilities ? ' dexunused" title="Gen ' + view.gen + ' has no abilities' : '') + '">' + this.dexChipsHTML('abilities', species, !editable || noAbilities) + '</div></div>';
+			buf += '<div class="setcell"><label>Abilities</label><div class="textbox dexchipbox dexabilitybox' + (noAbilities ? ' dexunused' : '') + '">' + this.dexChipsHTML('abilities', species, !editable || noAbilities) + '</div></div>';
 			buf += '</div></div>';
 
 			buf += '<div class="setcol setcol-moves">';
@@ -1178,7 +1178,7 @@
 			var placeholder = CHIP_FIELDS[field][1];
 			var unused = field === 'abilities' && this.dexView.gen < 5 ? ['H', 'S'] : [];
 			var chips = entries.map(function (entry, i) {
-				return '<span class="dexchip' + (unused.includes(entry[0]) ? ' dexunused" title="Gen ' + this.dexView.gen + ' has no hidden abilities' : '') + '"' + (readonly || !entry[0] ? '' : ' draggable="true" data-index="' + i + '"') + '>' + (entry[0] ? '<small>' + entry[0] + ':</small> ' : '') + BattleLog.escapeHTML(entry[1]) +
+				return '<span class="dexchip' + (unused.includes(entry[0]) ? ' dexunused' : '') + '"' + (readonly || !entry[0] ? '' : ' draggable="true" data-index="' + i + '"') + '>' + (entry[0] ? '<small>' + entry[0] + ':</small> ' : '') + BattleLog.escapeHTML(entry[1]) +
 					(readonly ? '' : ' <button class="dexchipx" name="removeDexChip" value="' + field + '|' + BattleLog.escapeHTML(entry[1]) + '" tabindex="-1">&times;</button>') + '</span>';
 			}, this).join('');
 			if (readonly) return chips || '<span class="dexplaceholder">' + placeholder + '</span>';
@@ -1440,7 +1440,7 @@
 			} else {
 				var used = entries.map(function (entry) { return entry[0]; });
 				var slot = slots.filter(function (free) { return !used.includes(free); })[0];
-				if (!slot) return app.addPopup(Popup, { message: "A Pok\u00e9mon can have at most " + (slots.length > 2 ? "four" : "two") + " abilities" + (slots.length > 2 ? "." : " in Gen " + this.dexView.gen + ".") });
+				if (!slot) return app.addPopup(Popup, { message: species.name + " already has " + (slots.length > 2 ? "four" : "two") + " abilities." });
 				entries.push([slot, name]);
 			}
 			this.setDexAbilities(entries);

@@ -137,11 +137,9 @@
 				buf += '<p><label class="label">Name: <input type="text" class="textbox" name="formatname" value="' + BattleLog.escapeHTML(details.name) + '" size="20" maxlength="40" /></label> ' +
 					'<button class="button" name="newDexFormat"><i class="fa fa-plus"></i> New format</button> ' +
 					'<button class="button" name="deleteDexFormat"><i class="fa fa-trash"></i> Delete format</button></p>';
-				if (BattleFormats[details.id] && BattleFormats[details.id].searchShow) buf += '<p><small>Renaming a format starts its ladder over.</small></p>';
 			} else if (this.dexEditable) {
 				buf += '<p><button class="button" name="newDexFormat"><i class="fa fa-plus"></i> New format</button></p>';
 			}
-			if (details.locked) buf += '<p><small>Every dex has this ' + BattleLog.escapeHTML(details.name) + ', and it can\'t be changed.</small></p>';
 			buf += '</div><ul class="dexformattabs">';
 			for (var j = 0; j < FORMAT_TABS.length; j++) {
 				if (FORMAT_TABS[j][0] === 'random' && details.team !== 'random') continue;
@@ -267,7 +265,6 @@
 			var renderNode = function (ruleid, ancestors, parentActive) {
 				var rule = tree.byId[ruleid];
 				var on = details.rules.includes(ruleid);
-				var off = !on && tree.settings[ruleid] === 'off';
 				var source = details.sources[ruleid];
 				var parent = ancestors.length ? ancestors[ancestors.length - 1] : '';
 				var activeHere = on && parentActive && (!parent || toID(source || '') === parent);
@@ -293,8 +290,7 @@
 					valueBuf = ' <strong>' + BattleLog.escapeHTML(value) + '</strong>';
 				}
 				if (query && !childBuf && !(rule.name + ' ' + (rule.desc || '')).toLowerCase().includes(query)) return '';
-				var title = on ? (source ? "Required by " + source + (elsewhere ? ", highlighted there" : "") : elsewhere ? "On, highlighted at the top" : "On") :
-					off ? "Off, switched off by this format" : "Off";
+				var title = on ? "On" : "Off";
 				return '<li><button type="button" class="button' + (on ? (elsewhere ? ' ruleelsewhere' : ' ruleon') : '') + '" title="' + BattleLog.escapeHTML(title) + '"' +
 					(editable ? ' name="toggleDexRule" value="' + ruleid + '"' : '') + '>' +
 					BattleLog.escapeHTML(rule.name) + '</button>' + valueBuf +

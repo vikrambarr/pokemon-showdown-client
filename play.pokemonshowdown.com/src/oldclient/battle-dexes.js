@@ -630,10 +630,7 @@
 				}
 				return;
 			}
-			if (DexViews.failed[hash]) {
-				this.log(['error', "This battle's dex couldn't be loaded, so some of it may look wrong."]);
-				return;
-			}
+			if (DexViews.failed[hash]) return;
 			var battle = this;
 			this.currentStep--;
 			this.atQueueEnd = true;

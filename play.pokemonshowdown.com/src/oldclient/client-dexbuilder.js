@@ -5,7 +5,6 @@
 	var SINGLES_TIERS = ['AG', 'Uber', '(Uber)', 'OU', '(OU)', 'UUBL', 'UU', 'RUBL', 'RU', 'NUBL', 'NU', '(NU)', 'PUBL', 'PU', '(PU)', 'ZUBL', 'ZU', 'NFE', 'LC', 'Illegal', 'Unreleased'];
 	var DOUBLES_TIERS = ['DUber', '(DUber)', 'DOU', 'DBL', '(DOU)', 'DUU', '(DUU)', 'NFE', 'LC', 'Illegal', 'Unreleased'];
 	var TIER_STYLES = [['singles', "Singles", 'tier'], ['natdex', "National Dex", 'natDexTier'], ['doubles', "Doubles", 'doublesTier'], ['vgc', "VGC", ''], ['lc', "LC", 'tier'], ['dexorder', "Pok\u00E9dex order", '']];
-	var TIER_COLUMNS = { singles: "Singles", natdex: "National Dex", doubles: "Doubles" };
 	var EFFECT_KINDS = DexViews.ui.EFFECT_KINDS;
 
 	var GAME_WORLDS = [];
@@ -216,8 +215,7 @@
 			var locked = this.isOwner() ? '' : ' disabled';
 			var buf = '<form class="dexsettings">';
 			buf += '<p><label class="label">Name:<br /><input type="text" class="textbox" name="name" value="' + BattleLog.escapeHTML(summary.name) + '" size="24" maxlength="40"' + locked + ' /></label></p>';
-			if (summary.formats.some(function (format) { return format.ladder; })) buf += '<p><small>Renaming a dex starts its ladders over.</small></p>';
-			buf += '<p><label class="checkbox"><input type="checkbox" name="public"' + (summary.visibility === 'public' ? ' checked' : '') + locked + ' /> Public (anyone can find it)</label></p>';
+			buf += '<p><label class="checkbox"><input type="checkbox" name="public"' + (summary.visibility === 'public' ? ' checked' : '') + locked + ' /> Public</label></p>';
 			buf += '<p><span class="label">World:</span><span class="dexworld">' + this.worldHTML() + '</span></p>';
 			buf += '<p><span class="label">Editors:</span><span class="dexeditors">' + this.editorsHTML() + '</span></p>';
 			if (/^d\d+$/.test(summary.id)) {
@@ -393,15 +391,14 @@
 		makeDexToken: function (value, button) {
 			var url = location.protocol + '//' + location.host + this.zipURL().replace(/\.zip$/, '.git');
 			app.addPopup(DexConfirmPopup, {
-				message: 'Make a new git token? It replaces your old one.',
+				message: 'Make a new git token?',
 				button: "Make token",
 				sourceEl: button,
 				sourcePopup: this,
 				callback: function () {
 					DexViews.ui.request('dextoken', '').then(function (data) {
 						app.addPopup(Popup, {
-							htmlMessage: 'Your git token, shown only this once:<br /><code>' + BattleLog.escapeHTML(data.token) + '</code><br /><br />' +
-								'Clone with <code>git clone ' + BattleLog.escapeHTML(url) + '</code>, using your username and this token as the password.'
+							htmlMessage: 'Git token: <code>' + BattleLog.escapeHTML(data.token) + '</code><br /><code>git clone ' + BattleLog.escapeHTML(url) + '</code>'
 						});
 					}, function (err) {
 						app.addPopupMessage(err.message);
@@ -419,7 +416,7 @@
 		deleteDex: function () {
 			var self = this;
 			app.addPopup(DexConfirmPopup, {
-				message: 'Delete ' + BattleLog.escapeHTML(this.room.curSummary.name) + '? This can\'t be undone. Replays of its battles keep working.',
+				message: 'Delete ' + BattleLog.escapeHTML(this.room.curSummary.name) + '?',
 				button: "Delete dex",
 				callback: function () { self.editDex({ 'delete': true }); }
 			});
@@ -819,7 +816,7 @@
 		type: 'semimodal',
 		initialize: function (data) {
 			this.callback = data.callback;
-			this.$el.html('<p>Should what you add from ' + BattleLog.escapeHTML(data.source) + ' follow changes made there, keeping your own edits on top, or be static copies that never change?</p>' +
+			this.$el.html('<p>Follow changes to ' + BattleLog.escapeHTML(data.source) + ', or make static copies?</p>' +
 				'<p class="buttonbar"><button type="button" class="button" name="pickCopy" value="follow"><strong>Follow changes</strong></button> ' +
 				'<button type="button" class="button" name="pickCopy" value="static">Static copies</button> <button type="button" name="close" class="button">Cancel</button></p>');
 		},
@@ -1074,8 +1071,6 @@
 				return '<option value="' + entry[0] + '"' + (entry[0] === style ? ' selected' : '') + '>' + entry[1] + '</option>';
 			}).join('') + '</select></label></p>';
 			if (details) {
-				var columns = (details.tiercolumns || []).map(function (column) { return TIER_COLUMNS[column]; });
-				buf += '<p><small>' + (columns.length ? "This format's bans use the " + columns.join(" and ") + " tiers." : "This format doesn't ban by tier, so tiers here don't change what's allowed.") + '</small></p>';
 				if (this.tierEditable && info[2] && overridden) buf += '<p><button class="button" name="resetDexTiers">Reset to All formats</button></p>';
 			}
 			buf += '<p class="dextierbar"><input type="search" class="textbox" name="tiersearch" placeholder="Search Pok&eacute;mon" size="24" autocomplete="off" />';
@@ -1689,7 +1684,7 @@
 			}
 			app.addPopup(DexNamePopup, {
 				value: (summary.name + " " + app.user.get('name')).slice(0, 40),
-				fields: '<p><label class="checkbox"><input type="checkbox" name="public" /> Public (anyone can find it)</label></p>',
+				fields: '<p><label class="checkbox"><input type="checkbox" name="public" /> Public</label></p>',
 				sourceEl: button,
 				callback: function (name, data) {
 					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: summary.id, visibility: data.public ? 'public' : 'private' }));
@@ -1754,7 +1749,7 @@
 			}
 			app.addPopup(DexNamePopup, {
 				fields: '<p><label class="label">World:<br /><select name="base" class="button dexsearch">' + baseOptions(null) + '</select></label></p>' +
-					'<p><label class="checkbox"><input type="checkbox" name="public" /> Public (anyone can find it)</label></p>',
+					'<p><label class="checkbox"><input type="checkbox" name="public" /> Public</label></p>',
 				sourceEl: sourceEl,
 				callback: function (name, data) {
 					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: data.base, visibility: data.public ? 'public' : 'private' }));
@@ -1913,8 +1908,7 @@
 			var json = JSON.stringify(next.edit);
 			var limit = app.user.get('registered') ? 2 * 1024 * 1024 : 100 * 1024;
 			if (json.length >= limit) {
-				return this.answerDexEdit({ error: "This is too much to save at once (" + Math.ceil(json.length / 1024) + " KB of " + limit / 1024 + " KB" +
-					(app.user.get('registered') ? "" : "; log in to save up to 2048 KB") + "). Save fewer changes at a time." });
+				return this.answerDexEdit({ error: "This is too much to save at once (" + Math.ceil(json.length / 1024) + " KB of " + limit / 1024 + " KB)." });
 			}
 			for (var cut; json.length > 90 * 1024; json = json.slice(cut)) {
 				for (cut = 90 * 1024; /\s/.test(json.charAt(cut - 1) + json.charAt(cut)); cut--);

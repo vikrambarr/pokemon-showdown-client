@@ -787,8 +787,7 @@
 			});
 		} else if (stale) {
 			app.addPopup(Popup, {
-				htmlMessage: "These don't work in the new world and are skipped until you fix them or clear the dex:<br />" +
-					stale.map(function (problem) { return BattleLog.escapeHTML(problem); }).join('<br />')
+				htmlMessage: stale.map(function (problem) { return BattleLog.escapeHTML(problem); }).join('<br />')
 			});
 		}
 	}
