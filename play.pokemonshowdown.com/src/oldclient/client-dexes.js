@@ -491,7 +491,7 @@
 			app.addPopup(Popup, { htmlMessage: data.error ? BattleLog.escapeHTML(data.error) : BattleLog.sanitizeHTML(data.html) });
 			app.send('/crq dexes');
 		});
-		$.each(['dex', 'dexsearch', 'dexhome', 'dexformatsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors', 'dexrandbats', 'dexsetrandbats'], function (i, cmd) {
+		$.each(['dex', 'dexsearch', 'dexhome', 'dexformatsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors', 'dexrandbats', 'dexsetrandbats', 'dextoken'], function (i, cmd) {
 			app.on('response:' + cmd, function (data) {
 				answer(cmd, data);
 			});

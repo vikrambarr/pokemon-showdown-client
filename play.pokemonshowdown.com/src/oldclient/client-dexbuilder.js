@@ -363,9 +363,8 @@
 		},
 		downloadDexZip: function () {
 			var self = this;
-			if (!DexViews.ui.canEdit(this.room.curSummary)) return void (location.href = this.zipURL());
 			DexViews.ui.request('dextoken', 'ticket').then(function (data) {
-				location.href = self.zipURL(data.ticket);
+				$('<a download></a>').attr('href', self.zipURL(data.ticket))[0].click();
 			}, function (err) {
 				app.addPopupMessage(err.message);
 			});
@@ -2057,6 +2056,9 @@
 			buf += '<p><strong>Made by:</strong> ' + BattleLog.escapeHTML(summary.owner);
 			if (summary.editors && summary.editors.length) buf += '<br /><strong>Edited by:</strong> ' + BattleLog.escapeHTML(summary.editors.join(', '));
 			buf += '<br /><strong>World:</strong> ' + BattleLog.escapeHTML(summary.base) + ' (Gen ' + DexViews.genOf(summary.mod) + ')';
+			if (!this.dexEditable && summary.visibility === 'public') {
+				buf += '<br /><strong>Files:</strong> <a class="button" href="/git/' + toID(summary.name) + '-' + summary.id.slice(1) + '.zip" download><i class="fa fa-download"></i> Download</a>';
+			}
 			return buf + '</p><p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' + this.dexPlayHTML(summary) + '</p>';
 		},
 		dexPlayHTML: function (summary) {
