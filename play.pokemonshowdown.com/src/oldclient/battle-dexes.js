@@ -713,6 +713,31 @@
 			this.scene.updateWeather();
 		};
 
+		whenLoaded(['BattleRoom'], function () {
+			var hostLoading = null;
+			var receive = window.BattleRoom.prototype.receive;
+			window.BattleRoom.prototype.receive = function (data) {
+				var room = this;
+				var hosted = data.split('\n').filter(function (line) {
+					return line.slice(0, 12) === '|hostbattle|' || line.slice(0, 5) === '|sim|';
+				});
+				if (!hosted.length) return receive.apply(this, arguments);
+				if (!hostLoading) {
+					hostLoading = $.ajax({ url: Dex.resourcePrefix + 'js/oldclient/battle-dex-host.js', dataType: 'script', cache: true });
+				}
+				hostLoading.then(function () {
+					hosted.forEach(function (line) { window.DexHost.receive(room, line); });
+				});
+				data = data.split('\n').filter(function (line) { return hosted.indexOf(line) < 0; }).join('\n');
+				if (data) receive.call(this, data);
+			};
+			var remove = window.BattleRoom.prototype.remove;
+			window.BattleRoom.prototype.remove = function () {
+				if (window.DexHost) window.DexHost.stop(this.id);
+				return remove.apply(this, arguments);
+			};
+		});
+
 		whenLoaded(['BattleSearch'], function () {
 			var renderRow = window.BattleSearch.prototype.renderRow;
 			window.BattleSearch.prototype.renderRow = function () {
