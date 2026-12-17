@@ -162,8 +162,8 @@
 			if (worldGens[gen]) return null;
 			return worldsKnown.then(function () {
 				var hash = DexViews.worlds['gen' + gen];
-				for (var i = gen + 1; hash && i <= 9; i++) {
-					if (DexViews.worlds['gen' + i]) fetchLayer(DexViews.worlds['gen' + i], 'gen' + i).then(null, function () {});
+				for (var i = gen + 1; i <= 9; i++) {
+					if (hash && DexViews.worlds['gen' + i]) fetchLayer(DexViews.worlds['gen' + i], 'gen' + i).then(null, function () {});
 				}
 				return hash ? loadView(hash, 'gen' + gen) : null;
 			});
@@ -740,6 +740,12 @@
 				if (poke) this.scene.resultAnim(poke, STATUSES[args[2]], args[2]);
 			}
 			if (!isRejuvenation(this.dex)) return;
+			if (args[0] === '-item' || args[0] === '-enditem') {
+				[args[1], kwArgs.of].forEach(function (ident) {
+					var holder = ident && this.getPokemon(ident);
+					if (holder) this.scene.updateStatbar(holder);
+				}, this);
+			}
 			var field = fieldOf(this);
 			var id = Dex.getEffect(args[0] === '-sidestart' ? args[2] : args[1]).id;
 			if (args[0] === '-fieldstart') {
@@ -937,6 +943,11 @@
 				updateStatbar.apply(this, arguments);
 				if (STATUSES[pokemon.status] && this.$statbar) {
 					this.$statbar.find('.status').prepend('<span class="' + pokemon.status + '">' + pokemon.status.toUpperCase() + '</span> ');
+				}
+				if (!this.$statbar) return;
+				this.$statbar.find('.crest').remove();
+				if (isRejuvenation(this.scene.battle.dex) && toID(pokemon.item).slice(-5) === 'crest') {
+					this.$statbar.children('strong').append(' <img class="crest" src="' + Dex.fxPrefix + 'crest.png" alt="Crest" style="vertical-align:text-bottom;" height="16" width="16" />');
 				}
 			};
 		});

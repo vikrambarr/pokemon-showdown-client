@@ -438,7 +438,8 @@
 		$(document).on('click', '.ps-popup', function (e) {
 			if ($(e.target).is('select.dexsearch')) return;
 			var index = app.popups.map(function (popup) { return popup.el; }).indexOf(e.currentTarget);
-			while (index >= 0 && app.popups.length > index + 1) app.closePopup();
+			if (index < 0) return;
+			while (app.popups.length > index + 1) app.closePopup();
 		});
 		app.on('response:dexes', function (list) {
 			if (!list) return;
@@ -1167,17 +1168,18 @@
 		var icon = groups.length ? groups[0][Math.floor(Math.random() * groups[0].length)] : '';
 		var formats = cardFormats(summary);
 		var editors = summary.editors || [];
+		var counts = (summary.counts || []).map(function (count) {
+			return '<li><span class="dexcardkind">' + count.name + '</span><span class="dexcardchanges">' + (count.custom ? '<span class="dexcardnew" title="New">+' + count.custom + '</span> ' : '') +
+				(count.modified ? '<span class="dexcardedited" title="Edited">~' + count.modified + '</span> ' : '') +
+				(count.removed ? '<span class="dexcardremoved" title="Removed">&minus;' + count.removed + '</span>' : '') +
+				'</span><span class="dexcardtotal">' + count.total + '</span></li>';
+		}).join('');
 		return '<div class="blocklink dexcard" data-card="' + BattleLog.escapeHTML(summary.id) + '" title="' + BattleLog.escapeHTML(summary.description || '') + '">' +
 			'<span class="picon" data-icon="' + BattleLog.escapeHTML(icon) + '" style="' + iconStyle(icon) + '"></span>' +
 			'<a class="dexcardname" href="' + app.root + dexLink(summary) + '" data-dex="' + BattleLog.escapeHTML(summary.id) + '"><strong>' + (/^gen\d$/.test(summary.id) ? '' : '[Gen ' + DexViews.genOf(summary.mod) + '] ') + BattleLog.escapeHTML(summary.name) + '</strong></a>' +
 			(summary.owner ? '<span class="dexcardby">by ' + DexViews.ui.usernameHTML(summary.owner) +
-				(editors.length ? ' <small title="Edited by ' + BattleLog.escapeHTML(editors.join(', ')) + '">+' + editors.length + '</small>' : '') + '</span>' : '<small>Main games</small>') +
-			'<ul class="dexcardcounts">' + (summary.counts || []).map(function (count) {
-				return '<li><span class="dexcardkind">' + count.name + '</span><span class="dexcardchanges">' + (count.custom ? '<span class="dexcardnew" title="New">+' + count.custom + '</span> ' : '') +
-					(count.modified ? '<span class="dexcardedited" title="Edited">~' + count.modified + '</span> ' : '') +
-					(count.removed ? '<span class="dexcardremoved" title="Removed">&minus;' + count.removed + '</span>' : '') +
-					'</span><span class="dexcardtotal">' + count.total + '</span></li>';
-			}).join('') + '</ul>' +
+			(editors.length ? ' <small title="Edited by ' + BattleLog.escapeHTML(editors.join(', ')) + '">+' + editors.length + '</small>' : '') + '</span>' : '<small>Main games</small>') +
+			'<ul class="dexcardcounts">' + counts + '</ul>' +
 			'<p><button class="dexcardformats" name="openCardFormats"' + (formats.length ? '' : ' disabled') + '>' + formats.length + (formats.length === 1 ? ' format' : ' formats') + ' <i class="fa fa-caret-right"></i></button>' +
 			(summary.updated ? '<small title="Last updated ' + new Date(summary.updated).toLocaleDateString() + '">Updated ' + updatedText(summary.updated) + '</small>' : '&nbsp;') + '</p></div>';
 	}

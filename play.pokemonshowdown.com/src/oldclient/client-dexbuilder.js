@@ -378,7 +378,7 @@
 			e.currentTarget.value = '';
 			if (!file) return;
 			DexViews.ui.request('dextoken', 'ticket').then(function (data) {
-				return fetch(self.zipURL(data.ticket), { method: 'POST', body: file });
+				return window.fetch(self.zipURL(data.ticket), { method: 'POST', body: file });
 			}).then(function (response) {
 				return response.text().then(function (text) {
 					app.addPopupMessage(response.ok ? "Uploaded." : text);
@@ -1686,7 +1686,7 @@
 				fields: '<p><label class="checkbox"><input type="checkbox" name="public" /> Public</label></p>',
 				sourceEl: button,
 				callback: function (name, data) {
-					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: summary.id, visibility: data.public ? 'public' : 'private' }));
+					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: summary.id, visibility: data['public'] ? 'public' : 'private' }));
 				}
 			});
 		},
@@ -1751,7 +1751,7 @@
 					'<p><label class="checkbox"><input type="checkbox" name="public" /> Public</label></p>',
 				sourceEl: sourceEl,
 				callback: function (name, data) {
-					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: data.base, visibility: data.public ? 'public' : 'private' }));
+					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: data.base, visibility: data['public'] ? 'public' : 'private' }));
 				}
 			});
 		},

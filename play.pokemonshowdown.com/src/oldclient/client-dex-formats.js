@@ -71,7 +71,7 @@
 	var FORMAT_TEAMS = { players: "Players' teams", random: "Random teams" };
 	var RANDOM_RULES = [
 		'randommegalimit', 'randomvanillalimit', 'randomvanillaminimum', 'randomcustomminimum',
-		'randomtypelimit', 'randomweaknesslimit', 'randomrequiredmoves', 'randomshinychance',
+		'randomtypelimit', 'randomweaknesslimit', 'randomrequiredmoves', 'randomshinychance'
 	];
 
 	_.extend(window.DexBuilderRoom.prototype, {
@@ -304,7 +304,7 @@
 			}
 			this.$('.dexformatlist').html(
 				(random ? '<p><button class="button" name="editDexRandbats"><i class="fa fa-pencil"></i> ' +
-					(details.gameType === 'doubles' ? "Doubles" : "Singles") + ' random sets</button></p>' : '') +
+				(details.gameType === 'doubles' ? "Doubles" : "Singles") + ' random sets</button></p>' : '') +
 				'<div class="ruletree"><strong>' + BattleLog.escapeFormat(details.id) + '</strong>' +
 				(buf ? '<ul>' + buf + '</ul>' : '<p><em>Nothing matches.</em></p>') + '</div>'
 			);

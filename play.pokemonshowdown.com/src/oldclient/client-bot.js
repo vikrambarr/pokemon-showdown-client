@@ -58,7 +58,7 @@
 				if (Bot.popup) Bot.popup.load(data);
 				break;
 			case 'thinking':
-				Bot.post({type: 'choosing', room: data.room, value: Bot.choosing(data.room)});
+				Bot.post({ type: 'choosing', room: data.room, value: Bot.choosing(data.room) });
 				break;
 			case 'decided':
 				if (data.analysis && Storage.prefs('botanalysis') !== false) {
@@ -70,7 +70,7 @@
 					var previous = Storage.prefs('botspeed');
 					Storage.prefs('botspeed', Math.round(previous ? previous * 0.7 + speed * 0.3 : speed));
 					var tree = data.analysis && data.analysis.tree;
-					if (tree) Bot.shape({turns: tree.turns / data.iterations}, 0.3);
+					if (tree) Bot.shape({ turns: tree.turns / data.iterations }, 0.3);
 					if (Bot.room) Bot.room.updateSpeed();
 				}
 				break;
@@ -80,7 +80,7 @@
 				var known = Bot.device();
 				if (data.device) Storage.prefs('botdevicespeed', Math.round(data.device));
 				if (Bot.room) Bot.room.measuring = false;
-				if (Bot.room && data.device && Math.round(data.device) !== known) Bot.post({type: 'schema', format: Bot.room.curFormat, speed: Bot.device()});
+				if (Bot.room && data.device && Math.round(data.device) !== known) Bot.post({ type: 'schema', format: Bot.room.curFormat, speed: Bot.device() });
 				if (Bot.room) Bot.room.updateSpeed();
 				break;
 			case 'battle':
@@ -111,7 +111,7 @@
 			}
 		},
 		start: function (format, team, botTeam, sheets) {
-			this.pending = {format: format, team: team, sheets: sheets};
+			this.pending = { format: format, team: team, sheets: sheets };
 			delete this.ready[format];
 			this.team = botTeam ? Storage.getPackedTeam(botTeam) : '';
 			Storage.prefs('botformat', format);
@@ -174,7 +174,7 @@
 		},
 		remember: function (id, format) {
 			var saved = Storage.prefs('botbattles') || {};
-			if (!saved[id]) saved[id] = {format: format, team: this.team || '', name: this.name};
+			if (!saved[id]) saved[id] = { format: format, team: this.team || '', name: this.name };
 			Storage.prefs('botbattles', saved);
 		},
 		forget: function (id, renamed) {
@@ -208,7 +208,7 @@
 		},
 		shape: function (search, weight) {
 			var previous = Storage.prefs('botsearch');
-			Storage.prefs('botsearch', previous && weight < 1 ? {turns: previous.turns * (1 - weight) + search.turns * weight} : search);
+			Storage.prefs('botsearch', previous && weight < 1 ? { turns: previous.turns * (1 - weight) + search.turns * weight } : search);
 		},
 		device: function () {
 			return +Storage.prefs('botdevicespeed') || 0;
@@ -219,7 +219,7 @@
 			this.timer = setTimeout(function () {
 				var settings = self.settings();
 				Storage.prefs('botsettings', $.isEmptyObject(settings) ? null : settings);
-				if (self.frame) self.post({type: 'config', settings: settings});
+				if (self.frame) self.post({ type: 'config', settings: settings });
 				if (self.room) self.room.saved();
 			}, 150);
 			if (!fromRoom && this.room && this.room.data) this.room.render();
@@ -329,7 +329,7 @@
 			return app.rooms[''].renderTeams(format, teamIndex).replace('name="team"', 'name="botTeam"');
 		},
 		team: function (team, button) {
-			app.addPopup(TeamPopup, {team: team, format: this.$('button[name=format]').val(), sourceEl: button, folderToggleOn: true, folderNotExpanded: []});
+			app.addPopup(TeamPopup, { team: team, format: this.$('button[name=format]').val(), sourceEl: button, folderToggleOn: true, folderNotExpanded: [] });
 		},
 		botTeam: function (team, button) {
 			this.team(team, button);
@@ -357,7 +357,7 @@
 		},
 		find: function (key) {
 			if (key === 'threads') {
-				return {key: 'threads', label: 'Power usage (Threads)', type: 'range', min: 1, max: this.data.available, step: 1, default: this.data.available};
+				return { key: 'threads', label: 'Power usage (Threads)', type: 'range', min: 1, max: this.data.available, step: 1, 'default': this.data.available };
 			}
 			for (var i = 0; i < this.data.schema.length; i++) {
 				for (var j = 0; j < this.data.schema[i].settings.length; j++) {
@@ -375,7 +375,7 @@
 			return parts.length > 1 ? this.data.defaults[parts[0]][parts[1]] : this.data.defaults[key];
 		},
 		changed: function (setting) {
-			return JSON.stringify(this.value(setting.key)) !== JSON.stringify(setting.default);
+			return JSON.stringify(this.value(setting.key)) !== JSON.stringify(setting['default']);
 		},
 		view: function (setting) {
 			if (setting.key === 'time') return 'seconds';
@@ -424,7 +424,7 @@
 			var target = overrides;
 			if (parts.length > 1) target = overrides[parts[0]] || (overrides[parts[0]] = {});
 			var last = parts[parts.length - 1];
-			if (value === undefined || JSON.stringify(value) === JSON.stringify(this.find(key).default)) {
+			if (value === undefined || JSON.stringify(value) === JSON.stringify(this.find(key)['default'])) {
 				delete target[last];
 				if (parts.length > 1 && $.isEmptyObject(target)) delete overrides[parts[0]];
 			} else {
@@ -441,7 +441,7 @@
 			var view = $input.attr('data-view');
 			var value;
 			if (view === 'switch') {
-				value = $input.is(':checked') ? (this.value(key) || setting.default) : 0;
+				value = $input.is(':checked') ? (this.value(key) || setting['default']) : 0;
 			} else if ($input.is('[type=checkbox]')) {
 				value = $input.is(':checked');
 			} else if (setting.type === 'select') {
@@ -509,7 +509,7 @@
 			this.curFormat = format;
 			this.data = null;
 			this.$('.strength').html('<p><em>Loading the bot...</em></p>');
-			Bot.post({type: 'schema', format: format, speed: Bot.device()});
+			Bot.post({ type: 'schema', format: format, speed: Bot.device() });
 		},
 		load: function (data) {
 			if (data.format !== this.curFormat) return;
@@ -531,12 +531,12 @@
 		},
 		format: function (format, button) {
 			var self = this;
-			app.addPopup(FormatPopup, {format: format, sourceEl: button, selectType: 'challenge', onselect: function (format) {
+			app.addPopup(FormatPopup, { format: format, sourceEl: button, selectType: 'challenge', onselect: function (format) {
 				self.$('button[name=team]').replaceWith(app.rooms[''].renderTeams(format));
 				Bot.botTeamIndex = -1;
 				self.$('button[name=botTeam]').replaceWith(self.renderBotTeam(format, self.$('button[name=team]').val()));
 				if (!self.fromSettings) self.update(format);
-			}});
+			} });
 		},
 		settings: function () {
 			Storage.prefs('botformat', this.$('button[name=format]').val());
@@ -578,7 +578,7 @@
 		update: function () {
 			this.data = null;
 			this.$el.html('<div class="pad"><h2>Bot settings</h2><p><em>Loading the bot...</em></p></div>');
-			Bot.post({type: 'schema', format: this.curFormat, speed: Bot.device()});
+			Bot.post({ type: 'schema', format: this.curFormat, speed: Bot.device() });
 		},
 		load: function (data) {
 			if (data.format !== this.curFormat) return;
@@ -625,7 +625,7 @@
 					settings.push(group.settings[j]);
 					if (group.settings[j].key === 'time') settings.push(this.find('threads'));
 				}
-				if (settings.length) groups.push($.extend({}, group, {settings: settings}));
+				if (settings.length) groups.push($.extend({}, group, { settings: settings }));
 			}
 			return groups;
 		},
@@ -715,7 +715,7 @@
 			this.measuring = true;
 			this.updateSpeed();
 			this.benched = this.costs();
-			Bot.post({type: 'bench', format: this.curFormat, settings: Bot.settings(), speed: Bot.device(), reference: full});
+			Bot.post({ type: 'bench', format: this.curFormat, settings: Bot.settings(), speed: Bot.device(), reference: full });
 		},
 		resetAll: function () {
 			Bot.overrides = {};
@@ -724,13 +724,13 @@
 		},
 		format: function (format, button) {
 			var self = this;
-			app.addPopup(FormatPopup, {format: format, sourceEl: button, selectType: 'challenge', onselect: function (format) {
+			app.addPopup(FormatPopup, { format: format, sourceEl: button, selectType: 'challenge', onselect: function (format) {
 				self.curFormat = format;
 				self.update();
-			}});
+			} });
 		},
 		battle: function () {
-			app.addPopup(BotPopup, {fromSettings: true});
+			app.addPopup(BotPopup, { fromSettings: true });
 		}
 	}));
 
@@ -755,11 +755,11 @@
 	var send = BattleRoom.prototype.send;
 	BattleRoom.prototype.send = function (data) {
 		send.apply(this, arguments);
-		if (Bot.frame && /^\/(choose|guess|move|mv|attack|switch|sw|team)(\s|\||$)/i.test(data)) Bot.post({type: 'choosing', room: this.id, value: false});
+		if (Bot.frame && /^\/(choose|guess|move|mv|attack|switch|sw|team)(\s|\||$)/i.test(data)) Bot.post({ type: 'choosing', room: this.id, value: false });
 	};
 
-	var tryJoinRoom = App.prototype.tryJoinRoom;
-	App.prototype.tryJoinRoom = function (id) {
+	var tryJoinRoom = window.App.prototype.tryJoinRoom;
+	window.App.prototype.tryJoinRoom = function (id) {
 		if (id === 'botsettings') return this.joinRoom(id, BotSettingsRoom);
 		return tryJoinRoom.apply(this, arguments);
 	};
