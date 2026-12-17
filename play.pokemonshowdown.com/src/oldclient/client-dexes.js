@@ -5,7 +5,7 @@
 		'DUber', '(DUber)', 'DOU', 'DBL', '(DOU)', 'DUU', '(DUU)', 'Mythical', 'Restricted Legendary', 'Regular', 'New', 'NFE', 'LC', 'CAP', 'CAP NFE', 'CAP LC', 'Unreleased', 'Illegal'
 	];
 	var DOUBLES_TIERS = ['DUber', '(DUber)', 'DOU', 'DBL', '(DOU)', 'DUU', '(DUU)', 'NFE', 'LC', 'Unreleased', 'Illegal'];
-	var NATDEX_MODS = ['gen9insurgence', 'gen9uranium', 'gen9infinity', 'gen9infinitefusion', 'gen9chaos', 'gen9chaosmayhem'];
+	var NATDEX_MODS = ['gen9insurgencenatdex', 'gen9uraniumnatdex', 'gen9infinitynatdex', 'gen9ifnatdex', 'gen9chaos', 'gen9chaosmayhem'];
 	var EFFECT_KINDS = { Moves: 'move', Abilities: 'ability', Items: 'item', Conditions: 'condition', TypeChart: 'type' };
 	var ENTRY_TABLES = { pokemon: 'Pokedex', move: 'Moves', ability: 'Abilities', item: 'Items', condition: 'Conditions' };
 	var SEARCH_TABLES = { move: 'Moves', ability: 'Abilities', item: 'Items' };
