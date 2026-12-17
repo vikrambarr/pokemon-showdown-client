@@ -95,7 +95,9 @@
 					if (!name) throw new Error("No sim bundle found for " + setup.engine + ".");
 					return fetchText(Dex.resourcePrefix + 'simbundle/' + name);
 				}),
-				layersOf(setup.hash, {}),
+				layersOf(setup.hash, {}).then(function (layers) {
+					return setup.sets ? layersOf(setup.sets, layers) : layers;
+				}),
 				fetchText(Dex.resourcePrefix + 'dexdata/' + setup.mod + '.json')
 			]);
 		}).then(function (parts) {
