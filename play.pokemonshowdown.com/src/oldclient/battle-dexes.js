@@ -142,7 +142,19 @@
 
 		function loadDex(summary) {
 			return loadView(summary.hash, summary.id).then(function (view) {
-				return loadParts(['learnsets']).then(function () { return view; });
+				return loadParts(['learnsets']).then(function () {
+					if (!summary.hosted || view.hosted === summary.hosted || !loadWorker()) return view;
+					view.hosted = summary.hosted;
+					return loadWorker().then(function () {
+						return window.DexWorker.tables(summary);
+					}).then(function (tables) {
+						overlay(view, tables);
+						return view;
+					}, function () {
+						view.hosted = null;
+						return view;
+					});
+				});
 			});
 		}
 
@@ -218,6 +230,41 @@
 				};
 			}
 			for (var id in source.sprites) view.sprites[id] = $.extend({}, view.sprites[id], source.sprites[id]);
+		}
+
+		function plain(value, depth) {
+			if (typeof value === 'string') return /[<>&"\\]/.test(value) ? undefined : value;
+			if (typeof value === 'number') return isFinite(value) ? value : undefined;
+			if (typeof value === 'boolean' || value === null) return value;
+			if (!value || typeof value !== 'object' || depth > 6) return undefined;
+			var out = Array.isArray(value) ? [] : {};
+			for (var key in value) {
+				var item = plain(value[key], depth + 1);
+				if (item === undefined || key === '__proto__' || /[<>&"\\]/.test(key)) continue;
+				if (Array.isArray(out)) out.push(item);
+				else out[key] = item;
+			}
+			return out;
+		}
+
+		function overlay(view, tables) {
+			tables = plain(tables, 0);
+			if (!$.isPlainObject(tables) || JSON.stringify(tables).length > 2000000) return;
+			var source = {};
+			$.each(['Pokedex', 'Moves', 'Abilities', 'Items', 'TypeChart', 'FormatsData'], function (i, table) {
+				source[table] = {};
+				for (var id in tables[table]) {
+					if (toID(id) === id && $.isPlainObject(tables[table][id])) source[table][id] = tables[table][id];
+				}
+			});
+			merge(view, source, true);
+			for (var id in tables.Learnsets) {
+				var learnset = tables.Learnsets[id].learnset;
+				if (toID(id) === id && $.isPlainObject(learnset)) view.Learnsets[id] = { learnset: learnset };
+			}
+			delete Dex.moddedDexes[view.modid];
+			view.dex = makeDex(view);
+			inject(view);
 		}
 
 		function mergeTiers(parents) {
@@ -645,6 +692,13 @@
 		};
 
 		var tooltipsLoading = null;
+		function loadWorker() {
+			if (!tooltipsLoading && window.BattleRoom && window.Worker && window.crypto && crypto.subtle) {
+				tooltipsLoading = Promise.resolve($.ajax({ url: Dex.resourcePrefix + 'js/oldclient/battle-dex-tooltips.js', dataType: 'script', cache: true }));
+			}
+			return tooltipsLoading;
+		}
+		DexViews.loadWorker = loadWorker;
 		var runMajor = Battle.prototype.runMajor;
 		Battle.prototype.runMajor = function (args, kwArgs, preempt) {
 			var gen = args[0] === 'gen' && parseInt(args[1], 10);
@@ -664,9 +718,7 @@
 			var hash = args[1];
 			if (DexViews.views[hash]) {
 				this.dex = DexViews.views[hash].dex;
-				if (!tooltipsLoading && window.BattleRoom && window.Worker && window.crypto && crypto.subtle) {
-					tooltipsLoading = $.ajax({ url: Dex.resourcePrefix + 'js/oldclient/battle-dex-tooltips.js', dataType: 'script', cache: true });
-				}
+				loadWorker();
 				return;
 			}
 			if (DexViews.failed[hash]) return;
@@ -719,7 +771,7 @@
 			window.BattleRoom.prototype.receive = function (data) {
 				var room = this;
 				var hosted = data.split('\n').filter(function (line) {
-					return line.slice(0, 12) === '|hostbattle|' || line.slice(0, 5) === '|sim|';
+					return line.slice(0, 12) === '|hostbattle|' || line.slice(0, 11) === '|hostcheck|' || line.slice(0, 5) === '|sim|';
 				});
 				if (!hosted.length) return receive.apply(this, arguments);
 				if (!hostLoading) {

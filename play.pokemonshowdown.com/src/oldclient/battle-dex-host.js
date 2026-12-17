@@ -1,17 +1,39 @@
 (function ($) {
 	var BOOT = [
-		"var workers = {};",
+		"var workers = {}, owed = {}, timers = {};",
+		"function stop(key) {",
+		"\tif (workers[key]) workers[key].terminate();",
+		"\tclearTimeout(timers[key]);",
+		"\tdelete workers[key];",
+		"\tdelete owed[key];",
+		"\tdelete timers[key];",
+		"}",
+		"function crash(key) {",
+		"\tstop(key);",
+		"\tparent.postMessage({ key: key, crashed: true }, '*');",
+		"}",
+		"function watch(key) {",
+		"\tclearTimeout(timers[key]);",
+		"\ttimers[key] = owed[key] > 0 ? setTimeout(function () { crash(key); }, 30000) : null;",
+		"}",
 		"addEventListener('message', function (event) {",
 		"\tif (event.source !== parent) return;",
 		"\tvar data = event.data;",
 		"\tif (data.bundle) {",
+		"\t\tstop(data.key);",
 		"\t\tvar worker = workers[data.key] = new Worker(URL.createObjectURL(new Blob([data.bundle], { type: 'text/javascript' })));",
-		"\t\tworker.onmessage = function (e) { parent.postMessage({ key: data.key, chunks: e.data.chunks }, '*'); };",
-		"\t\tworker.onerror = function () { parent.postMessage({ key: data.key, crashed: true }, '*'); };",
+		"\t\towed[data.key] = 0;",
+		"\t\tworker.onmessage = function (e) {",
+		"\t\t\tif (workers[data.key] !== worker) return;",
+		"\t\t\tif (!e.data.done) return parent.postMessage({ key: data.key, data: e.data }, '*');",
+		"\t\t\towed[data.key]--;",
+		"\t\t\twatch(data.key);",
+		"\t\t};",
+		"\t\tworker.onerror = function () { if (workers[data.key] === worker) crash(data.key); };",
 		"\t} else if (data.stop) {",
-		"\t\tif (workers[data.key]) workers[data.key].terminate();",
-		"\t\tdelete workers[data.key];",
+		"\t\tstop(data.key);",
 		"\t} else if (workers[data.key]) {",
+		"\t\tif (data.message.line !== undefined && !owed[data.key]++) watch(data.key);",
 		"\t\tworkers[data.key].postMessage(data.message);",
 		"\t}",
 		"});",
@@ -61,28 +83,76 @@
 		});
 	}
 
+	function post(key, message) {
+		frame.contentWindow.postMessage({ key: key, message: message }, '*');
+	}
+
+	function spawn(key, setup) {
+		return start().then(function () {
+			return Promise.all([
+				fetchText(Dex.resourcePrefix + 'simbundle/index.json').then(function (text) {
+					var name = JSON.parse(text)['host/' + setup.engine];
+					if (!name) throw new Error("No sim bundle found for " + setup.engine + ".");
+					return fetchText(Dex.resourcePrefix + 'simbundle/' + name);
+				}),
+				layersOf(setup.hash, {}),
+				fetchText(Dex.resourcePrefix + 'dexdata/' + setup.mod + '.json')
+			]);
+		}).then(function (parts) {
+			frame.contentWindow.postMessage({ key: key, bundle: parts[0] }, '*');
+			post(key, { setup: { hash: setup.hash, engine: setup.engine, mod: setup.mod, layers: parts[1], scripts: JSON.parse(parts[2]) } });
+		});
+	}
+
 	function flush(host) {
-		if (host.timer || !host.out.length) return;
-		var chunks = [host.out.shift()];
-		while (host.out.length && JSON.stringify(chunks).length + host.out[0].length < MAX_SEND) chunks.push(host.out.shift());
-		host.room.send('/hostbattle ' + JSON.stringify(chunks));
-		if (chunks[chunks.length - 1].slice(0, 4) === 'end\n') return stop(host.room.id);
-		host.timer = setTimeout(function () {
-			host.timer = null;
-			flush(host);
-		}, SEND_INTERVAL);
+		clearTimeout(host.timer);
+		host.timer = null;
+		if (!host.out.length) return;
+		var wait = host.sent + SEND_INTERVAL - Date.now();
+		if (wait <= 0) {
+			var chunks = [host.out.shift()];
+			while (host.out.length && JSON.stringify(chunks).length + host.out[0].length < MAX_SEND) chunks.push(host.out.shift());
+			host.room.send('/hostbattle ' + JSON.stringify(chunks));
+			host.sent = Date.now();
+			if (chunks[chunks.length - 1].slice(0, 4) === 'end\n') return stop(host.room.id);
+			wait = SEND_INTERVAL;
+		}
+		if (host.out.length) host.timer = setTimeout(function () { flush(host); }, wait);
 	}
 
 	function fail(host, message) {
+		if (host.checked) return stop(host.key);
 		host.out.push('update\n|-message|' + message, 'end\n{}');
 		flush(host);
 	}
 
-	function stop(roomid) {
-		if (!hosts[roomid]) return;
-		clearTimeout(hosts[roomid].timer);
-		delete hosts[roomid];
-		if (frame) frame.contentWindow.postMessage({ key: roomid, stop: true }, '*');
+	function finish(host, chunks) {
+		var text = chunks.slice(0, host.checked).map(function (chunk) {
+			return chunk.split('\n').filter(function (line) { return line.slice(0, 4) !== '|t:|'; }).join('\n') + '\n\n';
+		}).join('');
+		stop(host.key);
+		crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (digest) {
+			host.room.send('/hostcheck ' + Array.prototype.map.call(new Uint8Array(digest), function (part) {
+				return ('0' + part.toString(16)).slice(-2);
+			}).join(''));
+		});
+	}
+
+	function stop(key) {
+		if (!hosts[key]) return;
+		clearTimeout(hosts[key].timer);
+		delete hosts[key];
+		if (frame) frame.contentWindow.postMessage({ key: key, stop: true }, '*');
+	}
+
+	function create(room, key, setup, checked) {
+		stop(key);
+		var host = hosts[key] = { room: room, key: key, out: [], timer: null, sent: 0, checked: checked, ready: null };
+		host.ready = spawn(key, setup);
+		host.ready.then(null, function () {
+			if (hosts[key] === host) fail(host, "The battle could not be loaded in its host's browser.");
+		});
+		return host;
 	}
 
 	window.addEventListener('message', function (event) {
@@ -90,44 +160,37 @@
 		if (event.data.ready) return ready();
 		var host = hosts[event.data.key];
 		if (!host) return;
+		var data = event.data.data || {};
 		if (event.data.crashed) return fail(host, "The battle crashed in its host's browser.");
-		host.out = host.out.concat(event.data.chunks);
-		flush(host);
+		if (data.error) return fail(host, "The battle could not be loaded in its host's browser: " + data.error);
+		if (data.synced) return finish(host, host.out);
+		if (!data.chunks) return;
+		host.out = host.out.concat(data.chunks);
+		if (!host.checked) flush(host);
 	});
 
 	window.DexHost = {
 		receive: function (room, line) {
 			if (line.slice(0, 12) === '|hostbattle|') {
-				var setup = JSON.parse(line.slice(12));
-				stop(room.id);
-				var created = hosts[room.id] = { room: room, out: [], timer: null, ready: null };
-				created.ready = start().then(function () {
-					return Promise.all([
-						fetchText(Dex.resourcePrefix + 'simbundle/index.json').then(function (text) {
-							var name = JSON.parse(text)['host/' + setup.engine];
-							if (!name) throw new Error("No sim bundle found for " + setup.engine + ".");
-							return fetchText(Dex.resourcePrefix + 'simbundle/' + name);
-						}),
-						layersOf(setup.hash, {}),
-						fetchText(Dex.resourcePrefix + 'dexdata/' + setup.mod + '.json')
-					]);
-				}).then(function (parts) {
-					frame.contentWindow.postMessage({ key: room.id, bundle: parts[0] }, '*');
-					frame.contentWindow.postMessage({ key: room.id, message: {
-						setup: { hash: setup.hash, engine: setup.engine, mod: setup.mod, layers: parts[1], scripts: JSON.parse(parts[2]) }
-					} }, '*');
+				create(room, room.id, JSON.parse(line.slice(12)), 0);
+			} else if (line.slice(0, 11) === '|hostcheck|') {
+				var check = JSON.parse(line.slice(11));
+				var checker = create(room, 'check:' + room.id, check, check.chunks);
+				checker.ready.then(function () {
+					if (hosts[checker.key] !== checker) return;
+					check.log.forEach(function (input) { post(checker.key, { line: input }); });
+					post(checker.key, { sync: true });
 				});
-				created.ready.then(null, function () {
-					fail(created, "The battle could not be loaded in its host's browser.");
+			} else if (hosts[room.id]) {
+				var host = hosts[room.id];
+				host.ready.then(function () {
+					if (hosts[room.id] === host) post(room.id, { line: line.slice(5) });
 				});
-				return;
 			}
-			var host = hosts[room.id];
-			if (!host) return;
-			host.ready.then(function () {
-				frame.contentWindow.postMessage({ key: room.id, message: { line: line.slice(5) } }, '*');
-			});
 		},
-		stop: stop
+		stop: function (roomid) {
+			stop(roomid);
+			stop('check:' + roomid);
+		}
 	};
 })(jQuery);

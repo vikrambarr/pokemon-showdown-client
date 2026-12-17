@@ -94,24 +94,49 @@
 		});
 	}
 
-	function setup(view) {
-		if (!bundles[view.mod]) {
-			bundles[view.mod] = start().then(function () {
+	function hostOf(formatid, token) {
+		if (!window.DexViews || !window.DexViews.request) return Promise.resolve(null);
+		return window.DexViews.request('dexhost', formatid + ',' + token).then(null, function () { return null; });
+	}
+
+	function setup(view, host) {
+		var key = host ? 'host/' + host.engine : view.mod;
+		var id = host ? key + '/' + host.mod : key;
+		if (!bundles[id]) {
+			bundles[id] = start().then(function () {
 				return fetchText(Dex.resourcePrefix + 'simbundle/index.json');
 			}).then(function (text) {
-				var name = JSON.parse(text)[view.mod];
-				if (!name) throw new Error("No sim bundle found for " + view.mod + ".");
+				var name = JSON.parse(text)[key];
+				if (!name) throw new Error("No sim bundle found for " + key + ".");
 				return fetchText(Dex.resourcePrefix + 'simbundle/' + name);
 			}).then(function (bundle) {
-				return ask({ mod: view.mod, bundle: bundle });
+				return ask({ mod: id, bundle: bundle });
 			});
 		}
 		var layers = {};
-		return Promise.all([bundles[view.mod], layersOf(view.hash, layers)]).then(function () {
-			return ask({ mod: view.mod, deadline: 10000, message: { hash: view.hash, layers: layers } });
+		return Promise.all([
+			bundles[id], layersOf(host ? host.hash : view.hash, layers), host && fetchText(Dex.resourcePrefix + 'dexdata/' + host.mod + '.json')
+		]).then(function (parts) {
+			var message = host ? {
+				setup: { hash: host.hash, engine: host.engine, mod: host.mod, layers: layers, scripts: JSON.parse(parts[2]) }
+			} : { hash: view.hash, layers: layers };
+			return ask({ mod: id, deadline: 20000, message: message }).then(function (result) {
+				if (!result || result.failed || result.crashed || result.timeout || result.error) throw new Error("The dex could not be built.");
+				return { id: id, message: message };
+			});
+		});
+	}
+
+	function hosted(formatid, token, message) {
+		return hostOf(formatid, token).then(function (host) {
+			if (!host) throw new Error("This dex has no code of its own.");
+			return setup(null, host).then(function (worker) {
+				if (message.validate) message.validate.dex = host.dex;
+				return ask({ mod: worker.id, deadline: 20000, message: $.extend(message, worker.message) });
+			});
 		}).then(function (result) {
-			if (!result || result.failed || result.crashed || result.timeout || result.error) throw new Error("The dex could not be built.");
-			return layers;
+			if (!result || result.failed || result.crashed || result.timeout || result.error) throw new Error("This dex's code did not run.");
+			return result;
 		});
 	}
 
@@ -210,7 +235,7 @@
 		each(result.moves, function (ident, moves) {
 			if (!own[ident]) return;
 			each(moves, function (moveid, values) {
-				if (own[ident].moves.indexOf(moveid) < 0 || !values || !dex.types.get(values.type).exists ||
+				if (own[ident].moves.indexOf(moveid) < 0 || !values || typeof values.type !== 'string' || !dex.types.get(values.type).exists ||
 					['Physical', 'Special', 'Status'].indexOf(values.category) < 0) return;
 				var entry = clean.moves[ident] || (clean.moves[ident] = {});
 				entry[moveid] = {
@@ -257,10 +282,14 @@
 		}
 		state.rqid = query.rqid;
 		state.result = null;
-		if (!state.ready) state.ready = setup(view);
-		state.ready.then(function (layers) {
+		if (!state.ready) {
+			state.ready = hostOf(room.id.split('-')[1], room.id).then(function (host) {
+				return setup(view, host);
+			});
+		}
+		state.ready.then(function (worker) {
 			var rules = Object.keys(battle.rules || {});
-			return ask({ mod: view.mod, deadline: 1000, message: { hash: view.hash, layers: layers, rules: rules, query: query } });
+			return ask({ mod: worker.id, deadline: 1000, message: $.extend({ rules: rules, query: query }, worker.message) });
 		}).then(function (result) {
 			if (result && (result.timeout || result.crashed) && ++state.timeouts >= 3) state.off = true;
 			if (state.rqid !== query.rqid) return;
@@ -349,4 +378,12 @@
 	};
 
 	window.DexTooltips = { checked: checked, queryOf: queryOf, start: start };
+	window.DexWorker = {
+		tables: function (summary) {
+			return hosted(summary.formats[0].id, summary.hosted, { tables: true }).then(function (result) { return result.tables; });
+		},
+		validate: function (formatid, token, team) {
+			return hosted(formatid, token, { validate: { team: team } }).then(function (result) { return result.problems; });
+		}
+	};
 })(window.jQuery);

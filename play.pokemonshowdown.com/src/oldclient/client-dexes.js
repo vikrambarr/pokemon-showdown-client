@@ -108,6 +108,8 @@
 
 	DexViews.loadEntries = loadEntries;
 
+	DexViews.request = request;
+
 	DexViews.query = function (dexid) {
 		return request('dex', dexid);
 	};
@@ -328,6 +330,7 @@
 	var edit = TeambuilderRoom.prototype.edit;
 	var focus = TeambuilderRoom.prototype.focus;
 	var changeFormat = TeambuilderRoom.prototype.changeFormat;
+	var validate = TeambuilderRoom.prototype.validate;
 	var update = TeambuilderRoom.prototype.update;
 	var updateFolderList = TeambuilderRoom.prototype.updateFolderList;
 	_.extend(TeambuilderRoom.prototype, {
@@ -358,6 +361,21 @@
 		changeFormat: function (format) {
 			changeFormat.apply(this, arguments);
 			useTeamDex(this);
+		},
+		validate: function () {
+			var format = this.curTeam && this.curTeam.format;
+			var summary = format && formatDex(format);
+			var loading = summary && summary.hosted && this.curSetList.length && DexViews.loadWorker();
+			if (!loading) return validate.apply(this, arguments);
+			var team = Storage.getPackedTeam(this.curTeam);
+			loading.then(function () {
+				return window.DexWorker.validate(format, summary.hosted, team);
+			}).then(function (problems) {
+				app.addPopupMessage(problems.length ? "Your team was rejected for the following reasons:\n\n- " + problems.join("\n- ") :
+					"Your team is valid for " + Dex.formats.get(format).name + ".");
+			}, function () {
+				app.addPopupMessage("Your team could not be checked because this dex's code did not run.");
+			});
 		},
 		updateFolderList: function () {
 			var curFolder = this.curFolder;
@@ -491,7 +509,7 @@
 			app.addPopup(Popup, { htmlMessage: data.error ? BattleLog.escapeHTML(data.error) : BattleLog.sanitizeHTML(data.html) });
 			app.send('/crq dexes');
 		});
-		$.each(['dex', 'dexsearch', 'dexhome', 'dexformatsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors', 'dexrandbats', 'dexsetrandbats', 'dextoken'], function (i, cmd) {
+		$.each(['dex', 'dexsearch', 'dexhome', 'dexformatsearch', 'dexentries', 'dexeffect', 'dexformat', 'dexrules', 'dexstorage', 'dexsource', 'dexcredits', 'dexsetcredits', 'dexcreditsearch', 'dexeditors', 'dexrandbats', 'dexsetrandbats', 'dextoken', 'dexhost'], function (i, cmd) {
 			app.on('response:' + cmd, function (data) {
 				answer(cmd, data);
 			});
