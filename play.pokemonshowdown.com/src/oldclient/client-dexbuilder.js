@@ -887,7 +887,7 @@
 				return '<h2 class="rooms-chatrooms">' + title + '</h2>' + list.map(DexViews.ui.dexCard).join('') + (extra || '');
 			};
 			return '<div class="pad"><div class="dexresults">' +
-				section("Your dexes", lists.slots, '<div class="blocklink dexnewcard selectFolder" data-value="+"><i class="fa fa-plus"></i> <strong>New dex</strong></div>') +
+				section("Your dexes", lists.slots, DexViews.canCreate ? '<div class="blocklink dexnewcard selectFolder" data-value="+"><i class="fa fa-plus"></i> <strong>New dex</strong></div>' : '') +
 				section("Shared with you", lists.shared) + section("Official dexes", lists.official) + '</div></div>';
 		},
 		updateFolderList: function () {
@@ -897,7 +897,7 @@
 			var buf = '<div class="folderlist"><div class="folderlistbefore"></div>';
 			buf += '<div class="folder"><h3>Dexes</h3></div>';
 			for (var i = 0; i < slots.length; i++) buf += this.folderHTML(slots[i]);
-			buf += '<div class="folder"><div class="selectFolder" data-value="+"><i class="fa fa-plus"></i><em>(new dex)</em></div></div>';
+			if (DexViews.canCreate) buf += '<div class="folder"><div class="selectFolder" data-value="+"><i class="fa fa-plus"></i><em>(new dex)</em></div></div>';
 			buf += '<div class="foldersep"></div><div class="folder"><h3>Storage</h3></div>' + storageFolderHTML(this.dexStorage);
 			if (shared.length) buf += '<div class="foldersep"></div><div class="folder"><h3>Shared with you</h3></div>';
 			for (var i = 0; i < shared.length; i++) buf += this.folderHTML(shared[i]);
@@ -2052,14 +2052,14 @@
 			var buf = this.dexEditable ? '<button class="button dexmenu" name="openDexSettings" title="Dex settings"><i class="fa fa-ellipsis-h"></i></button>' +
 				'<h2 class="dexheading">' + this.dexHeadingHTML() + '</h2>' : '<h2>' + BattleLog.escapeHTML(summary.name) + '</h2>';
 			if (summary.description) buf += '<p>' + BattleLog.escapeHTML(summary.description).replace(/\n/g, '<br />') + '</p>';
-			if (!summary.owner) return buf + '<p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' + this.dexPlayHTML(summary) + '</p>';
+			if (!summary.owner) return buf + '<p>' + (DexViews.canCreate ? '<button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' : '') + this.dexPlayHTML(summary) + '</p>';
 			buf += '<p><strong>Made by:</strong> ' + BattleLog.escapeHTML(summary.owner);
 			if (summary.editors && summary.editors.length) buf += '<br /><strong>Edited by:</strong> ' + BattleLog.escapeHTML(summary.editors.join(', '));
 			buf += '<br /><strong>World:</strong> ' + BattleLog.escapeHTML(summary.base) + ' (Gen ' + DexViews.genOf(summary.mod) + ')';
 			if (!this.dexEditable && summary.visibility === 'public') {
 				buf += '<br /><strong>Files:</strong> <a class="button" href="/git/' + toID(summary.name) + '-' + summary.id.slice(1) + '.zip" download><i class="fa fa-download"></i> Download</a>';
 			}
-			return buf + '</p><p><button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' + this.dexPlayHTML(summary) + '</p>';
+			return buf + '</p><p>' + (DexViews.canCreate ? '<button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' : '') + this.dexPlayHTML(summary) + '</p>';
 		},
 		dexPlayHTML: function (summary) {
 			if (!summary.formats.length) return '';

@@ -24,6 +24,15 @@
 	var CARD_ICON_TIME = 120;
 	var FORMAT_LINE_LENGTH = 25;
 
+	var unpackLine = Storage.unpackLine;
+	Storage.unpackLine = function (line) {
+		var team = unpackLine.apply(this, arguments);
+		var format = team && /^(?:\d+\[)?([a-z0-9]*?)(?:-box)?\]/.exec(line);
+		if (format) team.format = (Config.formatAliases || {})[format[1]] || format[1];
+		return team;
+	};
+	Storage.loadTeams();
+
 	var DexViews = window.DexViews;
 	var requests = {};
 	var preloaded = {};
@@ -532,6 +541,10 @@
 		if (window.BattleFormats) app.send('/crq dexes');
 		app.user.on('change:named', function () {
 			if (app.user.get('named')) app.send('/crq dexes');
+			if (app.user.get('registered')) app.send('/crq dexstorage');
+		});
+		app.on('response:dexstorage', function (data) {
+			if (data) DexViews.canCreate = data.create;
 		});
 
 		DexViews.indexSearch();
