@@ -1238,9 +1238,16 @@
 			(summary.updated ? '<small title="Last updated ' + new Date(summary.updated).toLocaleDateString() + '">Updated ' + updatedText(summary.updated) + '</small>' : '&nbsp;') + '</p></div>';
 	}
 
-	function dexSection(title, list) {
-		if (!list.length) return '';
-		return '<h2 class="rooms-chatrooms">' + BattleLog.escapeHTML(title) + '</h2>' + list.map(dexCard).join('');
+	function dexSection(title, list, extra) {
+		if (!list.length && !extra) return '';
+		return '<h2 class="rooms-chatrooms">' + BattleLog.escapeHTML(title) + '</h2>' + (extra || '') + list.map(dexCard).join('');
+	}
+
+	function gensHTML(gens) {
+		if (!gens.length) return '';
+		return '<p class="dexgens"><small>Main games:</small> ' + gens.map(function (summary) {
+			return '<a class="button" href="' + app.root + dexLink(summary) + '" data-dex="' + BattleLog.escapeHTML(summary.id) + '">' + BattleLog.escapeHTML(summary.name) + '</a>';
+		}).join(' ') + '</p>';
 	}
 
 	var CardFormatPopup = Popup.extend({
@@ -1280,8 +1287,8 @@
 			var self = this;
 			if (!query) {
 				var home = DexViews.home || { gens: [], dexes: [] };
-				$results.html(dexSection("Official dexes", DexViews.list.filter(function (summary) { return summary.official && !/^gen\d$/.test(summary.id); })) +
-					dexSection("Vanilla generations", home.gens) + dexSection("Popular dexes", home.dexes));
+				$results.html(dexSection("Official dexes", DexViews.list.filter(function (summary) { return summary.official && !/^gen\d$/.test(summary.id); }), gensHTML(home.gens)) +
+					dexSection("Popular community dexes", home.dexes));
 				if (this.dexHome === DexViews.home && DexViews.home) return;
 				needHome().then(function (data) {
 					self.dexHome = data;
@@ -1293,18 +1300,12 @@
 			this.dexSearchTimer = setTimeout(function () {
 				request('dexsearch', text).then(function (data) {
 					if ($.trim(self.$('input[name=dexsearch]').val()) !== text) return;
-					var named = data.dexes.filter(function (summary) { return toID(summary.name).includes(query); });
-					var byUser = data.dexes.filter(function (summary) {
-						return [summary.owner].concat(summary.editors || []).some(function (name) { return toID(name).includes(query); });
+					var gens = (DexViews.home ? DexViews.home.gens : []).filter(function (summary) {
+						return toID(summary.name).includes(query) || cardFormats(summary).some(function (each) { return toID(each.name).includes(query); });
 					});
-					var others = data.dexes.filter(function (summary) { return !named.includes(summary) && !byUser.includes(summary); });
-					var gens = DexViews.home ? DexViews.home.gens : [];
-					named = named.concat(gens.filter(function (summary) { return toID(summary.name).includes(query); }));
-					others = others.concat(gens.filter(function (summary) {
-						return !named.includes(summary) && cardFormats(summary).some(function (each) { return toID(each.name).includes(query); });
-					}));
 					$results.html(
-						dexSection("Dex names", named) + dexSection("Made by", byUser) + dexSection("Formats", others) ||
+						dexSection("Official dexes", data.dexes.filter(function (summary) { return summary.official; }), gensHTML(gens)) +
+						dexSection("Community dexes", data.dexes.filter(function (summary) { return !summary.official; })) ||
 						'<p><em>No dexes, formats or users match "' + BattleLog.escapeHTML(text) + '".</em></p>'
 					);
 				}, function () {});

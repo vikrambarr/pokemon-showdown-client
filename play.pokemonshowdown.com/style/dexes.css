@@ -1426,6 +1426,9 @@
 	margin: 12px 0 12px 0;
 	font-size: 13pt;
 }
+.dexresults .dexgens {
+	margin: 0 3px 8px 3px;
+}
 .dexroomlinks {
 	max-width: 480px;
 }
