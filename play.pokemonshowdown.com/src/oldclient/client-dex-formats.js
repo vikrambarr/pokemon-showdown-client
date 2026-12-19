@@ -493,7 +493,11 @@
 			e.preventDefault();
 			var entry = e.currentTarget.dataset.entry.split('|');
 			if (['pokemon', 'move', 'ability', 'item'].includes(entry[0])) {
-				if (!this.dexFormatEditable) return;
+				if (!this.dexFormatEditable) {
+					if (entry[0] === 'pokemon') this.openDexFamily(entry[1]);
+					else this.openDexEffect(DexViews.ui.ENTRY_TABLES[entry[0]], entry[1]);
+					return;
+				}
 				var name = this.dexView.dex[DexViews.ui.GETTERS[DexViews.ui.ENTRY_TABLES[entry[0]]]].get(entry[1]).name;
 				this.toggleDexBan(name, null, this.dexFormatDetails.banned[entry[0]].includes(entry[1]), entry[0]);
 				return;

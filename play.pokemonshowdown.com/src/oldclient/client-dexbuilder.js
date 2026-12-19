@@ -1139,7 +1139,10 @@
 				if (this.tierSearch.addFilter(e.currentTarget)) this.tierSearch.find('');
 				return;
 			}
-			if (!this.tierEditable || ['vgc', 'dexorder'].includes(this.tierActiveStyle)) return;
+			if (!this.tierEditable || ['vgc', 'dexorder'].includes(this.tierActiveStyle)) {
+				this.leaveDex(e.currentTarget, function () { this.openDexFamily(entry[1]); });
+				return;
+			}
 			e.stopPropagation();
 			app.dismissPopups();
 			app.addPopup(DexTierPopup, { room: this, species: [this.dexView.dex.species.get(entry[1]).name], sourceEl: e.currentTarget });

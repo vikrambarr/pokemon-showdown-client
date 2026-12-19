@@ -1178,7 +1178,7 @@
 			var placeholder = CHIP_FIELDS[field][1];
 			var unused = field === 'abilities' && this.dexView.gen < 5 ? ['H', 'S'] : [];
 			var chips = entries.map(function (entry, i) {
-				return '<span class="dexchip' + (unused.includes(entry[0]) ? ' dexunused' : '') + '"' + (readonly || !entry[0] ? '' : ' draggable="true" data-index="' + i + '"') + '>' + (entry[0] ? '<small>' + entry[0] + ':</small> ' : '') + BattleLog.escapeHTML(entry[1]) +
+				return '<span class="dexchip' + (unused.includes(entry[0]) ? ' dexunused' : '') + '"' + (readonly ? ' data-open="' + field + '|' + BattleLog.escapeHTML(entry[1]) + '"' : !entry[0] ? '' : ' draggable="true" data-index="' + i + '"') + '>' + (entry[0] ? '<small>' + entry[0] + ':</small> ' : '') + BattleLog.escapeHTML(entry[1]) +
 					(readonly ? '' : ' <button class="dexchipx" name="removeDexChip" value="' + field + '|' + BattleLog.escapeHTML(entry[1]) + '" tabindex="-1">&times;</button>') + '</span>';
 			}, this).join('');
 			if (readonly) return chips || '<span class="dexplaceholder">' + placeholder + '</span>';
@@ -1410,6 +1410,15 @@
 			var ids = {};
 			$.each(chipsOf(this.dexView.dex.species.get(this.dexSpecies.id), field), function (i, entry) { ids[toID(entry[1])] = 1; });
 			return ids;
+		},
+		openDexChip: function (e) {
+			var field = e.currentTarget.dataset.open.split('|')[0];
+			var name = e.currentTarget.dataset.open.slice(field.length + 1);
+			var from = $(e.currentTarget).closest('.dexfamily li[data-species]').attr('data-species') || this.dexSpecies.name;
+			this.leaveDex(e.currentTarget, function () {
+				if (field === 'abilities') this.openDexEffect('Abilities', name, from);
+				else this.openDexPokemon(name);
+			});
 		},
 		focusDexChips: function (e) {
 			if (!$(e.target).closest('button').length) $(e.currentTarget).find('input').focus();
@@ -1673,6 +1682,7 @@
 		'change .dexmonpage select[name=dextype]': 'changeDexType',
 		'change .dexmonpage [data-detail] input, .dexmonpage [data-detail] select': 'changeDexDetail',
 		'click .dexmonpage .dexchipbox': 'focusDexChips',
+		'click .dexmonpage .dexchip[data-open]': 'openDexChip',
 		'dragstart .dexmonpage .dexabilitybox .dexchip': 'dragDexAbility',
 		'dragover .dexmonpage .dexabilitybox': 'dragOverDexAbility',
 		'drop .dexmonpage .dexabilitybox': 'dropDexAbility'
