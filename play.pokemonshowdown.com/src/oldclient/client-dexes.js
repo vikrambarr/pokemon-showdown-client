@@ -135,6 +135,7 @@
 	};
 
 	var triedFormats = {};
+	var ladderQueue = {};
 	var loadingFormat = null;
 
 	function needFormat(format) {
@@ -565,6 +566,10 @@
 			}
 		});
 		app.on('response:dexworlds', DexViews.setWorlds);
+		app.on('response:ladderqueue', function (queue) {
+			ladderQueue = queue || {};
+			$('#lobby-userlist-queue').html(ladderSearchesHTML());
+		});
 		app.on('init:socketopened', function () {
 			app.send('/crq dexworlds');
 			app.send('/crq dexes');
@@ -1668,6 +1673,56 @@
 			selectFormat.apply(popup, args);
 		});
 	};
+
+	function ladderSearchesHTML() {
+		var buf = '';
+		for (var formatid in ladderQueue) {
+			var format = BattleFormats[formatid] ? BattleFormats[formatid].name : formatid;
+			buf += '<p style="font-size: 7pt;"><b style="' + BattleLog.hashColor(format) + ';text-shadow: 1px 1px black;">' + BattleLog.escapeHTML(format.replace(/^\[[^\]]*\] /, '')) + ':</b> ' + ladderQueue[formatid] + '</p>';
+		}
+		return buf;
+	}
+
+	var queueInitialize = FormatPopup.prototype.initialize;
+	FormatPopup.prototype.initialize = function () {
+		queueInitialize.apply(this, arguments);
+		if (this.selectType !== 'search') return;
+		this.listenTo(app, 'response:ladderqueue', this.update);
+		app.send('/cmd ladderqueue');
+	};
+
+	var queueFormats = FormatPopup.prototype.renderFormats;
+	FormatPopup.prototype.renderFormats = function () {
+		var html = queueFormats.apply(this, arguments);
+		if (this.selectType !== 'search' || $.isEmptyObject(ladderQueue)) return html;
+		var total = 0;
+		for (var formatid in ladderQueue) total += ladderQueue[formatid];
+		var $formats = $('<div></div>').html(html);
+		$formats.find('button[name=selectFormat]').each(function () {
+			var count = ladderQueue[this.value];
+			if (count) $(this).css({ background: 'hsl(120,' + Math.round(100 * count / total) + '%,30%)', color: '#FFF' });
+		});
+		return $formats.html();
+	};
+
+	var userListInitialize = window.UserList.prototype.initialize;
+	var userListConstruct = window.UserList.prototype.construct;
+	var userListComparator = window.UserList.prototype.elemComparator;
+	_.extend(window.UserList.prototype, {
+		initialize: function () {
+			userListInitialize.apply(this, arguments);
+			if (this.room.id === 'lobby') app.send('/cmd ladderqueue');
+		},
+		construct: function () {
+			userListConstruct.apply(this, arguments);
+			if (this.room.id !== 'lobby') return;
+			this.$('#lobby-userlist-users').after('<li id="lobby-userlist-queue" style="background: rgba(0, 0, 0, 0.45);height: unset;padding: 2px;">' + ladderSearchesHTML() + '</li>');
+		},
+		elemComparator: function (elem) {
+			if (elem.id === this.room.id + '-userlist-queue') return -1;
+			return userListComparator.apply(this, arguments);
+		}
+	});
 
 	var tryJoinRoom = window.App.prototype.tryJoinRoom;
 	window.App.prototype.tryJoinRoom = function (id) {
