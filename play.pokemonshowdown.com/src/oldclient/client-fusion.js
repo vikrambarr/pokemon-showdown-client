@@ -156,6 +156,8 @@
 		return abilityData;
 	};
 
+	if (!window.TeambuilderRoom) return;
+
 	function formatRules(format) {
 		var details = window.DexViews && window.DexViews.formatDetails[format];
 		return details ? details.rules : [];

@@ -87,6 +87,7 @@
 		var tableNames = {};
 		var worldGens = {};
 		var worldFailed = {};
+		var worldsAsked = false;
 		var knowWorlds;
 		var worldsKnown = new Promise(function (resolve) { knowWorlds = resolve; });
 
@@ -160,6 +161,10 @@
 
 		function loadWorld(gen) {
 			if (worldGens[gen]) return null;
+			if (!window.app && !worldsAsked) {
+				worldsAsked = true;
+				$.getJSON(Dex.resourcePrefix + 'dexes/gens.json').done(DexViews.setWorlds).fail(function () { knowWorlds(); });
+			}
 			return worldsKnown.then(function () {
 				var hash = DexViews.worlds['gen' + gen];
 				for (var i = gen + 1; i <= 9; i++) {
@@ -707,10 +712,11 @@
 				var paused = this;
 				var resume = function () {
 					worldFailed[gen] = !worldGens[gen];
+					paused.loadingDex = false;
 					paused.add();
 				};
 				this.currentStep--;
-				this.atQueueEnd = true;
+				this.atQueueEnd = this.loadingDex = true;
 				world.then(resume, resume);
 				return;
 			}
@@ -723,13 +729,19 @@
 			}
 			if (DexViews.failed[hash]) return;
 			var battle = this;
+			var resume = function () {
+				battle.loadingDex = false;
+				battle.add();
+			};
 			this.currentStep--;
-			this.atQueueEnd = true;
-			loadView(hash).then(function () {
-				battle.add();
-			}, function () {
-				battle.add();
-			});
+			this.atQueueEnd = this.loadingDex = true;
+			loadView(hash).then(resume, resume);
+		};
+		var seekTurn = Battle.prototype.seekTurn;
+		Battle.prototype.seekTurn = function (turn) {
+			if (!this.loadingDex || !(turn > 0)) return seekTurn.apply(this, arguments);
+			this.scene.animationOff();
+			this.seeking = Math.floor(turn);
 		};
 
 		var runMinor = Battle.prototype.runMinor;
