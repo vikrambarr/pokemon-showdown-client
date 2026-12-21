@@ -83,10 +83,10 @@
 
 	function layersOf(hash, layers) {
 		if (layers[hash]) return Promise.resolve(layers);
-		return fetchText(Dex.resourcePrefix + 'dexdata/' + hash + '.json').then(function (text) {
+		return fetchText(Dex.resourcePrefix + 'dexes/' + hash + '.json').then(function (text) {
 			layers[hash] = text;
 			var data = JSON.parse(text);
-			return Promise.all((data.parents || (data.parent ? [data.parent] : [])).map(function (parent) {
+			return Promise.all(((data.sim && data.sim.parents) || data.parents || []).map(function (parent) {
 				return layersOf(parent, layers);
 			}));
 		}).then(function () {
@@ -100,26 +100,23 @@
 	}
 
 	function setup(view, host) {
-		var key = host ? 'host/' + host.engine : view.mod;
-		var id = host ? key + '/' + host.mod : key;
+		var id = host ? host.hash + '/' + host.mod : view.hash;
 		if (!bundles[id]) {
 			bundles[id] = start().then(function () {
-				return fetchText(Dex.resourcePrefix + 'simbundle/index.json');
-			}).then(function (text) {
-				var name = JSON.parse(text)[key];
-				if (!name) throw new Error("No sim bundle found for " + key + ".");
-				return fetchText(Dex.resourcePrefix + 'simbundle/' + name);
-			}).then(function (bundle) {
-				return ask({ mod: id, bundle: bundle });
+				return Promise.all((host ? ['host', 'sim'] : ['sim']).map(function (name) {
+					return fetchText(Dex.resourcePrefix + 'sim/' + name + '.js');
+				}));
+			}).then(function (parts) {
+				return ask({ mod: id, bundle: parts.join('\n') });
 			});
 		}
 		var layers = {};
 		return Promise.all([
-			bundles[id], layersOf(host ? host.hash : view.hash, layers), host && fetchText(Dex.resourcePrefix + 'dexdata/' + host.mod + '.json')
+			bundles[id], layersOf(host ? host.hash : view.hash, layers), host && fetchText(Dex.resourcePrefix + 'dexes/' + host.mod + '.json')
 		]).then(function (parts) {
-			var message = host ? {
-				setup: { hash: host.hash, engine: host.engine, mod: host.mod, layers: layers, scripts: JSON.parse(parts[2]) }
-			} : { hash: view.hash, layers: layers };
+			var message = { setup: host ? {
+				hash: host.hash, engine: host.engine, mod: host.mod, layers: layers, scripts: JSON.parse(parts[2])
+			} : { hash: view.hash, layers: layers } };
 			return ask({ mod: id, deadline: 20000, message: message }).then(function (result) {
 				if (!result || result.failed || result.crashed || result.timeout || result.error) throw new Error("The dex could not be built.");
 				return { id: id, message: message };

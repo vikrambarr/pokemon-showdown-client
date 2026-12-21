@@ -72,10 +72,10 @@
 
 	function layersOf(hash, layers) {
 		if (layers[hash]) return Promise.resolve(layers);
-		return fetchText(Dex.resourcePrefix + 'dexdata/' + hash + '.json').then(function (text) {
+		return fetchText(Dex.resourcePrefix + 'dexes/' + hash + '.json').then(function (text) {
 			layers[hash] = text;
 			var data = JSON.parse(text);
-			return Promise.all((data.parents || (data.parent ? [data.parent] : [])).map(function (parent) {
+			return Promise.all(((data.sim && data.sim.parents) || data.parents || []).map(function (parent) {
 				return layersOf(parent, layers);
 			}));
 		}).then(function () {
@@ -90,18 +90,16 @@
 	function spawn(key, setup) {
 		return start().then(function () {
 			return Promise.all([
-				fetchText(Dex.resourcePrefix + 'simbundle/index.json').then(function (text) {
-					var name = JSON.parse(text)['host/' + setup.engine];
-					if (!name) throw new Error("No sim bundle found for " + setup.engine + ".");
-					return fetchText(Dex.resourcePrefix + 'simbundle/' + name);
-				}),
+				Promise.all(['host', 'sim'].map(function (name) {
+					return fetchText(Dex.resourcePrefix + 'sim/' + name + '.js');
+				})),
 				layersOf(setup.hash, {}).then(function (layers) {
 					return setup.sets ? layersOf(setup.sets, layers) : layers;
 				}),
-				fetchText(Dex.resourcePrefix + 'dexdata/' + setup.mod + '.json')
+				fetchText(Dex.resourcePrefix + 'dexes/' + setup.mod + '.json')
 			]);
 		}).then(function (parts) {
-			frame.contentWindow.postMessage({ key: key, bundle: parts[0] }, '*');
+			frame.contentWindow.postMessage({ key: key, bundle: parts[0].join('\n') }, '*');
 			post(key, { setup: { hash: setup.hash, engine: setup.engine, mod: setup.mod, layers: parts[1], scripts: JSON.parse(parts[2]) } });
 		});
 	}
