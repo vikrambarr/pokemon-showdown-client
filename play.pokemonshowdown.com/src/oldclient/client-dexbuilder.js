@@ -182,7 +182,7 @@
 		initialize: function (data) {
 			this.callback = data.callback;
 			this.$el.html('<form class="dexcreate"><p><label class="label">Name:<br /><input type="text" class="textbox autofocus" name="name" maxlength="40" value="' + BattleLog.escapeHTML(data.value || '') + '" /></label></p>' + (data.fields || '') +
-				'<p class="buttonbar"><button type="submit" class="button"><strong>Create</strong></button> <button type="button" name="close" class="button">Cancel</button></p></form>');
+				'<p class="buttonbar"><button type="submit" class="button"><strong>' + (data.button || "Create") + '</strong></button> <button type="button" name="close" class="button">Cancel</button></p></form>');
 			var input = this.$('input[name=name]')[0];
 			if (data.value) setTimeout(function () { input.setSelectionRange(input.value.length, input.value.length); });
 		},
@@ -216,7 +216,7 @@
 			var buf = '<form class="dexsettings">';
 			buf += '<p><label class="label">Name:<br /><input type="text" class="textbox" name="name" value="' + BattleLog.escapeHTML(summary.name) + '" size="24" maxlength="40"' + locked + ' /></label></p>';
 			buf += '<p><label class="checkbox"><input type="checkbox" name="public"' + (summary.visibility === 'public' ? ' checked' : '') + locked + ' /> Public</label></p>';
-			buf += '<p><span class="label">World:</span><span class="dexworld">' + this.worldHTML() + '</span></p>';
+			buf += '<p><span class="label">Based on:</span><span class="dexworld">' + this.worldHTML() + '</span></p>';
 			buf += '<p><span class="label">Editors:</span><span class="dexeditors">' + this.editorsHTML() + '</span></p>';
 			if (/^d\d+$/.test(summary.id)) {
 				buf += '<p><span class="label">Files:</span><button type="button" class="button" name="downloadDexZip"><i class="fa fa-download"></i> Download</button>';
@@ -312,8 +312,8 @@
 			var summary = this.room.curSummary;
 			var self = this;
 			app.addPopup(DexConfirmPopup, {
-				message: 'Change the world of ' + BattleLog.escapeHTML(summary.name) + ' to ' + BattleLog.escapeHTML(label) + '?',
-				button: "Change world",
+				message: 'Base ' + BattleLog.escapeHTML(summary.name) + ' on ' + BattleLog.escapeHTML(label) + ' instead?',
+				button: "Change",
 				sourceEl: button,
 				sourcePopup: this,
 				callback: function () { self.editDex({ base: base }); }
@@ -1516,7 +1516,7 @@
 		dexSourceHTML: function (kind) {
 			if (!SOURCED[kind] || this.dexScope !== 'out') return '';
 			var current = this.dexSource || '';
-			return '<label>from <select name="dexsource" class="button dexsearch">' + optionHTML('', "This dex's world", current) + worldOptions(current, this.dexid) + '</select></label>';
+			return '<label>from <select name="dexsource" class="button dexsearch">' + optionHTML('', "What this dex is based on", current) + worldOptions(current, this.dexid) + '</select></label>';
 
 		},
 		changeDexSource: function (e) {
@@ -1678,7 +1678,7 @@
 				}
 			});
 		},
-		worldDex: function (value, button) {
+		copyDex: function (value, button) {
 			var summary = this.dexSummary;
 			if (!app.user.get('named')) {
 				app.addPopup(Popup, { message: "You must be logged in to make dexes.", sourceEl: button });
@@ -1686,7 +1686,8 @@
 			}
 			app.addPopup(DexNamePopup, {
 				value: (summary.name + " " + app.user.get('name')).slice(0, 40),
-				fields: '<p><label class="checkbox"><input type="checkbox" name="public" /> Public</label></p>',
+				button: "Copy",
+				fields: '<p>Your copy follows changes to ' + BattleLog.escapeHTML(summary.name) + '.</p><p><label class="checkbox"><input type="checkbox" name="public" /> Public</label></p>',
 				sourceEl: button,
 				callback: function (name, data) {
 					app.send('/crq dexcreate ' + JSON.stringify({ name: name, base: summary.id, visibility: data['public'] ? 'public' : 'private' }));
@@ -1750,7 +1751,7 @@
 				return;
 			}
 			app.addPopup(DexNamePopup, {
-				fields: '<p><label class="label">World:<br /><select name="base" class="button dexsearch">' + baseOptions(null) + '</select></label></p>' +
+				fields: '<p><label class="label">Based on:<br /><select name="base" class="button dexsearch">' + baseOptions(null) + '</select></label></p>' +
 					'<p><label class="checkbox"><input type="checkbox" name="public" /> Public</label></p>',
 				sourceEl: sourceEl,
 				callback: function (name, data) {
@@ -2055,20 +2056,23 @@
 			var buf = this.dexEditable ? '<button class="button dexmenu" name="openDexSettings" title="Dex settings"><i class="fa fa-ellipsis-h"></i></button>' +
 				'<h2 class="dexheading">' + this.dexHeadingHTML() + '</h2>' : '<h2>' + BattleLog.escapeHTML(summary.name) + '</h2>';
 			if (summary.description) buf += '<p>' + BattleLog.escapeHTML(summary.description).replace(/\n/g, '<br />') + '</p>';
-			if (!summary.owner) return buf + '<p>' + (DexViews.canCreate ? '<button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' : '') + this.dexPlayHTML(summary) + '</p>';
+			if (!summary.owner) return buf + this.dexButtonsHTML(summary);
 			buf += '<p><strong>Made by:</strong> ' + BattleLog.escapeHTML(summary.owner);
 			if (summary.editors && summary.editors.length) buf += '<br /><strong>Edited by:</strong> ' + BattleLog.escapeHTML(summary.editors.join(', '));
-			buf += '<br /><strong>World:</strong> ' + BattleLog.escapeHTML(summary.base) + ' (Gen ' + DexViews.genOf(summary.mod) + ')';
-			if (!this.dexEditable && summary.visibility === 'public') {
-				buf += '<br /><strong>Files:</strong> <a class="button" href="/git/' + toID(summary.name) + '-' + summary.id.slice(1) + '.zip" download><i class="fa fa-download"></i> Download</a>';
-			}
-			return buf + '</p><p>' + (DexViews.canCreate ? '<button class="button" name="worldDex"><i class="fa fa-globe"></i> Use as world</button>' : '') + this.dexPlayHTML(summary) + '</p>';
+			buf += '<br /><strong>Based on:</strong> ' + BattleLog.escapeHTML(summary.base);
+			if (!/^Gen \d$/.test(summary.base)) buf += '<br /><strong>Generation:</strong> ' + DexViews.genOf(summary.mod);
+			return buf + '</p>' + this.dexButtonsHTML(summary);
 		},
-		dexPlayHTML: function (summary) {
-			if (!summary.formats.length) return '';
-			return (summary.formats.some(function (format) { return format.ladder; }) ? ' <button class="button" name="ladderDexFormat"><i class="fa fa-trophy"></i> Ladder</button>' : '') +
+		dexButtonsHTML: function (summary) {
+			var files = (DexViews.canCreate ? '<button class="button" name="copyDex"><i class="fa fa-files-o"></i> Make a copy</button> ' : '') +
+				(!summary.owner ? '' : summary.visibility === 'public' ? '<a class="button" href="/git/' + toID(summary.name) + '-' + summary.id.slice(1) + '.zip" download><i class="fa fa-download"></i> Download</a>' :
+				this.dexEditable ? '<button class="button" name="downloadDexZip"><i class="fa fa-download"></i> Download</button>' : '');
+			return '<p class="dexbuttons">' + files + (files && summary.formats.length ? '<br />' : '') + (summary.formats.length ? '<button class="button" name="buildDexFormat"><i class="fa fa-pencil"></i> Teambuilder</button>' +
 				' <button class="button" name="challengeDexFormat"><i class="fa fa-user"></i> Challenge</button>' +
-				' <button class="button" name="buildDexFormat"><i class="fa fa-pencil"></i> Teambuilder</button>';
+				(summary.formats.some(function (format) { return format.ladder; }) ? ' <button class="button" name="ladderDexFormat"><i class="fa fa-trophy"></i> Ladder</button>' : '') : '') + '</p>';
+		},
+		downloadDexZip: function () {
+			DexSettingsPopup.prototype.downloadDexZip.call({ room: this, zipURL: DexSettingsPopup.prototype.zipURL });
 		},
 		dexTabsHTML: function (summary) {
 			var cur = String(this.dexTab || 0);

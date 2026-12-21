@@ -181,6 +181,12 @@
 .formatsettings .select {
 	width: 170px;
 }
+.dexbuttons {
+	margin-bottom: 9px;
+}
+.dexbuttons .button {
+	margin-bottom: 5px;
+}
 .dexformattabs {
 	display: block;
 	list-style: none;
