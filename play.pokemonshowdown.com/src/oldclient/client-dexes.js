@@ -91,7 +91,7 @@
 		var current = DexViews.list.filter(function (other) { return other.id === dexid; })[0];
 		delete preloaded[dexid];
 		(ready && current && ready.hash === current.hash ? Promise.resolve(ready.entries) : request('dexentries', dexid)).then(function (data) {
-			var entries = { custom: data.custom, modified: data.modified, names: data.names, choices: data.choices, species: data.Pokedex, world: toSet(data.world || []), needed: toSet(data.needed || []), own: data.own, originals: data.originals || {}, conditions: data.conditions || {}, types: data.types || {}, copies: data.copies || {} };
+			var entries = { custom: data.custom, modified: data.modified, names: data.names, choices: data.choices, species: data.Pokedex, available: toSet(data.available || []), needed: toSet(data.needed || []), own: data.own, originals: data.originals || {}, conditions: data.conditions || {}, types: data.types || {}, copies: data.copies || {} };
 			$.each(['Moves', 'Abilities', 'Items', 'Conditions'], function (i, table) {
 				var ids = entries[table] = {};
 				for (var j = 0; j < data[table].length; j++) ids[data[table][j]] = 1;
@@ -203,7 +203,11 @@
 			menu.curTeamIndex = -1;
 			app.focusRoom('');
 			menu.challenge(target);
-			menu.$('.pm-window-' + toID(target) + ' button[name=format]:not(.preselected)').val(formatid);
+			var $format = menu.$('.pm-window-' + toID(target) + ' button[name=format]:not(.preselected)').val(formatid);
+			var format = window.BattleFormats[formatid] || {};
+			$.each({ bestof: 'bestOfDefault', terapreview: 'teraPreviewDefault', itemclause: 'itemClauseDefault' }, function (name, flag) {
+				$format.closest('form').find('input[name=' + name + ']').prop('checked', false).closest('p').toggleClass('hidden', !format[flag]);
+			});
 			menu.updateFormats();
 		});
 	}
@@ -264,6 +268,7 @@
 				var format = new window.BattleFormat(data.name, {
 					name: data.name, section: summary.name, column: dexColumn, team: data.team || null,
 					searchShow: !!data.ladder, challengeShow: true, tournamentShow: true, rated: !!data.ladder,
+					bestOfDefault: !!data.bestOfDefault, teraPreviewDefault: !!data.teraPreviewDefault, itemClauseDefault: !!data.itemClauseDefault,
 					isTeambuilderFormat: data.name.slice(-11) !== 'Custom Game', teambuilderFormat: '',
 					gen: summary.gen, mod: view ? view.modid : 'gen' + summary.gen, dexid: summary.id,
 					isChampions: /^champions/.test(data.mod) && !data.evs, teambuilderLevel: /^champions/.test(data.mod) && !data.evs ? 50 : null
@@ -565,13 +570,13 @@
 				app.send('/crq dexes');
 			}
 		});
-		app.on('response:dexworlds', DexViews.setWorlds);
+		app.on('response:dexgens', DexViews.setGens);
 		app.on('response:ladderqueue', function (queue) {
 			ladderQueue = queue || {};
 			$('#lobby-userlist-queue').html(ladderSearchesHTML());
 		});
 		app.on('init:socketopened', function () {
-			app.send('/crq dexworlds');
+			app.send('/crq dexgens');
 			app.send('/crq dexes');
 			needHome().then(function () {}, function () {});
 		});
@@ -1194,16 +1199,16 @@
 	}
 
 	function cardFormats(summary) {
-		var world = !summary.owner && /^gen\d$/.test(summary.id);
+		var gen = !summary.owner && /^gen\d$/.test(summary.id);
 		return summary.formats.map(function (each) {
 			var format = window.BattleFormats && BattleFormats[each.id];
 			return {
-				id: each.id, name: each.name, dexid: world ? '' : summary.id,
+				id: each.id, name: each.name, dexid: gen ? '' : summary.id,
 				ladder: format ? !!format.searchShow : !!each.ladder, challenge: format ? !!format.challengeShow : true,
 				build: format ? !!format.isTeambuilderFormat : each.name.slice(-11) !== 'Custom Game'
 			};
 		}).filter(function (each) {
-			return !world || each.ladder || each.challenge;
+			return !gen || each.ladder || each.challenge;
 		});
 	}
 

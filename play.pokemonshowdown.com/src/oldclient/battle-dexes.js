@@ -69,10 +69,10 @@
 			genOf: genOf,
 			load: loadDex,
 			loadTables: loadTables,
-			worlds: {},
-			setWorlds: function (worlds) {
-				DexViews.worlds = worlds;
-				knowWorlds();
+			gens: {},
+			setGens: function (gens) {
+				DexViews.gens = gens;
+				knowGens();
 			},
 			draft: draftView,
 			mergeEffect: mergeEffect,
@@ -85,11 +85,11 @@
 		var drafts = 0;
 		var tableParts = {};
 		var tableNames = {};
-		var worldGens = {};
-		var worldFailed = {};
-		var worldsAsked = false;
-		var knowWorlds;
-		var worldsKnown = new Promise(function (resolve) { knowWorlds = resolve; });
+		var loadedGens = {};
+		var failedGens = {};
+		var gensAsked = false;
+		var knowGens;
+		var gensKnown = new Promise(function (resolve) { knowGens = resolve; });
 
 		function genOf(mod) {
 			var gen = /^gen(\d)/.exec(mod);
@@ -113,10 +113,10 @@
 			if (!DexViews.loading[hash]) {
 				DexViews.loading[hash] = fetchLayer(hash, dexid).then(function (layer) {
 					var parentids = layer.parentids || [];
-					var world = layer.world ? loadView(layer.world, layer.worldid) : layer.tables ? null : loadWorld(genOf(layer.mod));
+					var gen = layer.next ? loadView(layer.next, layer.nextid) : layer.tables ? null : loadGen(genOf(layer.mod));
 					return Promise.all((layer.parents || []).map(function (parent, i) {
 						return loadView(parent, parentids[i]);
-					}).concat(world)).then(function (parents) {
+					}).concat(gen)).then(function (parents) {
 						return register(hash, layer, parents.slice(0, -1));
 					});
 				});
@@ -159,16 +159,16 @@
 			});
 		}
 
-		function loadWorld(gen) {
-			if (worldGens[gen]) return null;
-			if (!window.app && !worldsAsked) {
-				worldsAsked = true;
-				$.getJSON(Dex.resourcePrefix + 'dexes/gens.json').done(DexViews.setWorlds).fail(function () { knowWorlds(); });
+		function loadGen(gen) {
+			if (loadedGens[gen]) return null;
+			if (!window.app && !gensAsked) {
+				gensAsked = true;
+				$.getJSON(Dex.resourcePrefix + 'dexes/gens.json').done(DexViews.setGens).fail(function () { knowGens(); });
 			}
-			return worldsKnown.then(function () {
-				var hash = DexViews.worlds['gen' + gen];
+			return gensKnown.then(function () {
+				var hash = DexViews.gens['gen' + gen];
 				for (var i = gen + 1; i <= 9; i++) {
-					if (hash && DexViews.worlds['gen' + i]) fetchLayer(DexViews.worlds['gen' + i], 'gen' + i).then(null, function () {});
+					if (hash && DexViews.gens['gen' + i]) fetchLayer(DexViews.gens['gen' + i], 'gen' + i).then(null, function () {});
 				}
 				return hash ? loadView(hash, 'gen' + gen) : null;
 			});
@@ -210,10 +210,10 @@
 		function loadTables(format) {
 			var summary = DexViews.formats && DexViews.formats[toID(format)];
 			var gen = summary ? genOf(summary.mod) : genOf(toID(format));
-			var world = loadWorld(gen);
-			if (world) {
-				return world.then(function () {
-					return worldGens[gen] ? loadParts(tablesOf(format)) : null;
+			var loading = loadGen(gen);
+			if (loading) {
+				return loading.then(function () {
+					return loadedGens[gen] ? loadParts(tablesOf(format)) : null;
 				});
 			}
 			var names = tablesOf(format);
@@ -303,7 +303,7 @@
 					else $.extend(tables, layer.tables[key]);
 				}
 				$.extend(tableNames, layer.parts);
-				worldGens[gen] = true;
+				loadedGens[gen] = true;
 			}
 			var view = {
 				hash: layer.hash, dexid: layer.dexid, name: layer.name, mod: layer.mod, gen: gen,
@@ -692,7 +692,7 @@
 
 		var mod = Dex.mod;
 		Dex.mod = function (modid) {
-			if (!worldGens[genOf(modid)]) return this;
+			if (!loadedGens[genOf(modid)]) return this;
 			return mod.apply(this, arguments);
 		};
 
@@ -707,17 +707,17 @@
 		var runMajor = Battle.prototype.runMajor;
 		Battle.prototype.runMajor = function (args, kwArgs, preempt) {
 			var gen = args[0] === 'gen' && parseInt(args[1], 10);
-			var world = gen && !worldFailed[gen] && loadWorld(gen);
-			if (world) {
+			var loading = gen && !failedGens[gen] && loadGen(gen);
+			if (loading) {
 				var paused = this;
 				var resume = function () {
-					worldFailed[gen] = !worldGens[gen];
+					failedGens[gen] = !loadedGens[gen];
 					paused.loadingDex = false;
 					paused.add();
 				};
 				this.currentStep--;
 				this.atQueueEnd = this.loadingDex = true;
-				world.then(resume, resume);
+				loading.then(resume, resume);
 				return;
 			}
 			if (args[0] !== 'dex') return runMajor.apply(this, arguments);

@@ -7,9 +7,9 @@
 	var TIER_STYLES = [['singles', "Singles", 'tier'], ['natdex', "National Dex", 'natDexTier'], ['doubles', "Doubles", 'doublesTier'], ['vgc', "VGC", ''], ['lc', "LC", 'tier'], ['dexorder', "Pok\u00E9dex order", '']];
 	var EFFECT_KINDS = DexViews.ui.EFFECT_KINDS;
 
-	var GAME_WORLDS = [];
+	var GENS = [];
 	for (var gen = 9; gen >= 1; gen--) {
-		GAME_WORLDS.push(['gen' + gen, "Gen " + gen]);
+		GENS.push(['gen' + gen, "Gen " + gen]);
 	}
 
 	function baseValue(summary) {
@@ -20,7 +20,7 @@
 		return '<option value="' + BattleLog.escapeHTML(value) + '"' + (value === current ? ' selected' : '') + '>' + BattleLog.escapeHTML(label) + '</option>';
 	}
 
-	function worldOptions(current, exceptid, unofficial) {
+	function dexOptions(current, exceptid, unofficial) {
 		var group = function (label, list) {
 			if (!list.length) return '';
 			return '<optgroup label="' + label + '">' + list.map(function (dex) {
@@ -33,14 +33,14 @@
 		};
 		var others = DexViews.list.filter(function (dex) { return dex.id !== exceptid; });
 		var buf = '<optgroup label="Games">';
-		GAME_WORLDS.forEach(function (world) { buf += optionHTML(world[0], world[1], current); });
+		GENS.forEach(function (gen) { buf += optionHTML(gen[0], gen[1], current); });
 		buf += '</optgroup>' + group("Official dexes", others.filter(function (dex) { return dex.official; }));
 		return buf + (unofficial ? group("Dexes", others.filter(function (dex) { return !dex.official; })) : '');
 	}
 
 	function baseOptions(summary) {
 		var current = summary ? baseValue(summary) : 'gen9';
-		var buf = worldOptions(current, summary && summary.id, true);
+		var buf = dexOptions(current, summary && summary.id, true);
 		return buf.indexOf(' selected>') < 0 ? optionHTML(current, summary.base, current) + buf : buf;
 	}
 
@@ -48,13 +48,13 @@
 		return '<p></p><details open><summary><strong style="color: #579">' + title + '</strong></summary>' + rows + '</details>';
 	}
 
-	function worldList(exceptid) {
+	function baseList(exceptid) {
 		var dexes = DexViews.list.filter(function (dex) { return dex.id !== exceptid; }).map(function (dex) {
 			return { value: dex.id, label: '[Gen ' + DexViews.genOf(dex.mod) + '] ' + dex.name, official: dex.official };
 		}).sort(function (a, b) {
 			return a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' });
 		});
-		var games = GAME_WORLDS.map(function (world) { return { value: world[0], label: world[1] }; });
+		var games = GENS.map(function (gen) { return { value: gen[0], label: gen[1] }; });
 		return [
 			["Games", games],
 			["Official dexes", dexes.filter(function (dex) { return dex.official; })],
@@ -62,7 +62,7 @@
 		];
 	}
 
-	function searchWorlds(exceptid) {
+	function searchBases(exceptid) {
 		return function (query) {
 			return DexViews.ui.request('dexsearch', $.trim(query)).then(function (data) {
 				return data.dexes.filter(function (dex) {
@@ -74,11 +74,11 @@
 		};
 	}
 
-	function worldLabel(summary) {
+	function baseLabel(summary) {
 		var current = baseValue(summary);
 		var found = null;
-		worldList(summary.id).forEach(function (section) {
-			section[1].forEach(function (world) { if (world.value === current) found = world.label; });
+		baseList(summary.id).forEach(function (section) {
+			section[1].forEach(function (option) { if (option.value === current) found = option.label; });
 		});
 		return found || summary.base;
 	}
@@ -161,7 +161,7 @@
 			sourcePopup: app.popups.filter(function (popup) { return $.contains(popup.el, select); })[0],
 			sections: selectSections(select),
 			current: select.value,
-			search: select.name === 'base' && searchWorlds(''),
+			search: select.name === 'base' && searchBases(''),
 			pick: function (value, label) {
 				if (!$(select).find('option').filter(function () { return this.value === value; }).length) $(select).append(optionHTML(value, label, ''));
 				$(select).val(value).trigger('change');
@@ -216,7 +216,7 @@
 			var buf = '<form class="dexsettings">';
 			buf += '<p><label class="label">Name:<br /><input type="text" class="textbox" name="name" value="' + BattleLog.escapeHTML(summary.name) + '" size="24" maxlength="40"' + locked + ' /></label></p>';
 			buf += '<p><label class="checkbox"><input type="checkbox" name="public"' + (summary.visibility === 'public' ? ' checked' : '') + locked + ' /> Public</label></p>';
-			buf += '<p><span class="label">Based on:</span><span class="dexworld">' + this.worldHTML() + '</span></p>';
+			buf += '<p><span class="label">Based on:</span><span class="dexbase">' + this.baseHTML() + '</span></p>';
 			buf += '<p><span class="label">Editors:</span><span class="dexeditors">' + this.editorsHTML() + '</span></p>';
 			if (/^d\d+$/.test(summary.id)) {
 				buf += '<p><span class="label">Files:</span><button type="button" class="button" name="downloadDexZip"><i class="fa fa-download"></i> Download</button>';
@@ -249,7 +249,7 @@
 			var $form = this.$('form.dexsettings');
 			var $name = $form.find('input[name=name]');
 			if (!$name.is(':focus')) $name.val(summary.name);
-			$form.find('.dexworld').html(this.worldHTML());
+			$form.find('.dexbase').html(this.baseHTML());
 			$form.find('input[name=public]').prop('checked', summary.visibility === 'public');
 			var $description = $form.find('textarea[name=description]');
 			if (!$description.is(':focus') && !this.descriptionTimer) $description.val(summary.description || '');
@@ -297,14 +297,14 @@
 			var description = $.trim(this.$('form.dexsettings textarea[name=description]').val());
 			if (description !== (this.room.curSummary.description || '')) this.editDex({ description: description });
 		},
-		worldHTML: function () {
-			return '<button type="button" class="select" name="pickDexWorld"' + (this.isOwner() ? '' : ' disabled') + '>' + BattleLog.escapeHTML(worldLabel(this.room.curSummary)) + '</button>';
+		baseHTML: function () {
+			return '<button type="button" class="select" name="pickDexBase"' + (this.isOwner() ? '' : ' disabled') + '>' + BattleLog.escapeHTML(baseLabel(this.room.curSummary)) + '</button>';
 		},
-		pickDexWorld: function (value, button) {
+		pickDexBase: function (value, button) {
 			var self = this;
 			var summary = this.room.curSummary;
 			app.addPopup(DexPickPopup, {
-				sourceEl: button, sourcePopup: this, current: baseValue(summary), sections: worldList(summary.id), search: searchWorlds(summary.id),
+				sourceEl: button, sourcePopup: this, current: baseValue(summary), sections: baseList(summary.id), search: searchBases(summary.id),
 				pick: function (base, label) { self.saveDexBase(base, label, button); }
 			});
 		},
@@ -713,7 +713,7 @@
 		var formes = species.baseSpecies === species.name ? [species.name].concat(species.otherFormes || []) : [species.name];
 		var entries = DexViews.entries[view.dexid];
 		return formes.map(toID).filter(function (id) {
-			return view.dex.species.get(id).exists && (id === species.id || view.species[id] || !entries || entries.world[id]);
+			return view.dex.species.get(id).exists && (id === species.id || view.species[id] || !entries || entries.available[id]);
 		});
 	}
 
@@ -824,6 +824,8 @@
 			this.callback(value === 'static');
 		}
 	});
+
+	DexViews.ui.DexFollowPopup = DexCopyPopup;
 
 	window.DexBuilderRoom = window.Room.extend({
 		type: 'dexbuilder',
@@ -1496,7 +1498,7 @@
 		},
 		dexSourceIds: function (kind) {
 			var entries = DexViews.entries[this.dexid];
-			if (!this.dexSource && kind === 'pokemon') return Object.keys(entries ? entries.world : {});
+			if (!this.dexSource && kind === 'pokemon') return Object.keys(entries ? entries.available : {});
 			return this.dexSourceView(kind) ? this.dexSourceData.ids : [];
 		},
 		dexScopeKey: function (kind) {
@@ -1516,7 +1518,7 @@
 		dexSourceHTML: function (kind) {
 			if (!SOURCED[kind] || this.dexScope !== 'out') return '';
 			var current = this.dexSource || '';
-			return '<label>from <select name="dexsource" class="button dexsearch">' + optionHTML('', "What this dex is based on", current) + worldOptions(current, this.dexid) + '</select></label>';
+			return '<label>from <select name="dexsource" class="button dexsearch">' + optionHTML('', "What this dex is based on", current) + dexOptions(current, this.dexid) + '</select></label>';
 
 		},
 		changeDexSource: function (e) {
@@ -1577,7 +1579,7 @@
 		},
 		openSourceEntry: function (kind, name) {
 			var table = DexViews.ui.ENTRY_TABLES[kind];
-			var source = this.dexSource || this.worldSource(table, toID(name));
+			var source = this.dexSource || this.baseSource(table, toID(name));
 			DexViews.ui.openDexPage(app, source);
 			var room = DexViews.ui.dexRoom(source);
 			var tries = 0;
@@ -1587,10 +1589,10 @@
 			};
 			open();
 		},
-		worldSource: function (table, id) {
+		baseSource: function (table, id) {
 			var parents = this.dexSummary.parents || [];
-			var world = baseValue(this.dexSummary);
-			if (!parents.length) return GAME_WORLDS.some(function (each) { return each[0] === world; }) ? world : 'gen' + DexViews.genOf(this.dexSummary.mod);
+			var base = baseValue(this.dexSummary);
+			if (!parents.length) return GENS.some(function (each) { return each[0] === base; }) ? base : 'gen' + DexViews.genOf(this.dexSummary.mod);
 			return parents.filter(function (parentid) {
 				var summary = DexViews.list.filter(function (each) { return each.id === parentid; })[0];
 				var view = summary && DexViews.views[summary.hash];

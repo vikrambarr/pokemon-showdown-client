@@ -69,6 +69,12 @@
 	var FORMAT_BAN_STATES = { '': "Allowed", banned: "Banned", restricted: "Restricted", unbanned: "Unbanned" };
 	var FORMAT_GAME_TYPES = { singles: 'Singles', doubles: 'Doubles', triples: 'Triples', multi: 'Multi', freeforall: 'Free-for-all' };
 	var FORMAT_TEAMS = { players: "Players' teams", random: "Random teams" };
+	var FORMAT_FLAGS = [
+		['bestOfDefault', "Best-of", "Players can challenge each other to a best-of-n series"],
+		['teraPreviewDefault', "Tera Type Preview", "Players can challenge each other with Tera Type Preview"],
+		['itemClauseDefault', "Item Clause", "Players can challenge each other with Item Clause"],
+		['debug', "Debug", "Battles show exact HP and debug messages, and can't be laddered"]
+	];
 	var RANDOM_RULES = [
 		'randommegalimit', 'randomvanillalimit', 'randomvanillaminimum', 'randomcustomminimum',
 		'randomtypelimit', 'randomweaknesslimit', 'randomrequiredmoves', 'randomshinychance'
@@ -133,6 +139,12 @@
 			buf += '<label class="label">Game type: ' + (this.dexFormatEditable ? '<button class="select" name="selectDexGameType">' + gameType + '</button>' : '<strong>' + gameType + '</strong>') + '</label> ';
 			var teams = FORMAT_TEAMS[details.team === 'random' ? 'random' : 'players'];
 			buf += '<label class="label">Teams: ' + (this.dexFormatEditable ? '<button class="select" name="selectDexTeams">' + teams + '</button>' : '<strong>' + teams + '</strong>') + '</label></p>';
+			var editable = this.dexFormatEditable;
+			var flags = FORMAT_FLAGS.filter(function (flag) { return editable || details[flag[0]]; }).map(function (flag) {
+				var name = '<abbr title="' + flag[2] + '">' + flag[1] + '</abbr>';
+				return editable ? '<label class="checkbox inline"><input type="checkbox" name="dexFormatFlag" value="' + flag[0] + '"' + (details[flag[0]] ? ' checked' : '') + ' /> ' + name + '</label>' : '<strong>' + name + '</strong>';
+			});
+			if (flags.length) buf += '<p><span class="label">Options: ' + flags.join(editable ? ' ' : ', ') + '</span></p>';
 			if (this.dexFormatEditable) {
 				buf += '<p><label class="label">Name: <input type="text" class="textbox" name="formatname" value="' + BattleLog.escapeHTML(details.name) + '" size="20" maxlength="40" /></label> ' +
 					'<button class="button" name="newDexFormat"><i class="fa fa-plus"></i> New format</button> ' +
@@ -417,6 +429,11 @@
 				}
 			});
 		},
+		toggleDexFormatFlag: function (e) {
+			var fields = {};
+			fields[e.currentTarget.value] = e.currentTarget.checked;
+			this.saveDexFormat(fields);
+		},
 		renameDexFormat: function (e) {
 			var name = $.trim(e.currentTarget.value);
 			if (name && name !== this.dexFormatDetails.name) this.saveDexFormat({ name: name });
@@ -549,7 +566,8 @@
 		'input input[name=formatsearch]': 'searchDexFormat',
 		'click .dexformatpage .utilichart a[data-entry]': 'clickDexFormatEntry',
 		'change input[name=formatname]': 'renameDexFormat',
-		'change input[name=dexRuleValue]': 'changeDexRuleValue'
+		'change input[name=dexRuleValue]': 'changeDexRuleValue',
+		'change input[name=dexFormatFlag]': 'toggleDexFormatFlag'
 	});
 
 })(window.jQuery);

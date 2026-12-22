@@ -413,8 +413,12 @@
 			if (data.target !== source.id) {
 				this.close();
 				room.copyTarget = data.target;
-				app.send(data.line ? '/crq dexforkline ' + data.target + ', ' + source.id + ', ' + this.name :
-					'/crq dexfork ' + data.target + ', ' + source.id + ', ' + this.kind + ', ' + this.name);
+				var command = data.line ? '/crq dexforkline ' + data.target + ', ' + source.id + ', ' + this.name :
+					'/crq dexfork ' + data.target + ', ' + source.id + ', ' + this.kind + ', ' + this.name;
+				if (!source.owner) return app.send(command);
+				app.addPopup(DexViews.ui.DexFollowPopup, { source: source.name, callback: function (frozen) {
+					app.send(command + (frozen ? ', static' : ''));
+				} });
 				return;
 			}
 			var name = $.trim(data.name);

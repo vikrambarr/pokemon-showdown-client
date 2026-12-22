@@ -834,7 +834,7 @@
 .dexusername:hover strong {
 	text-decoration: underline;
 }
-.dexworld .select,
+.dexbase .select,
 .dexeditors .select {
 	display: block;
 	width: 100%;
