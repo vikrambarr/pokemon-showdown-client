@@ -304,6 +304,8 @@ function getTextEntry(effect: TranslatableEffect, modid: string, gen: number, la
 		if (englishMod && typeof englishMod === 'object') assignTextFields(entry, englishMod);
 		if (localizedMod && typeof localizedMod === 'object') assignTextFields(entry, localizedMod);
 	}
+	const { desc, shortDesc } = effect as Move;
+	if (desc || shortDesc) Object.assign(entry, { desc: desc || shortDesc, shortDesc: shortDesc || desc });
 	if (typeof entry.name !== 'string') entry.name = effect.name;
 	if (typeof entry.desc !== 'string') entry.desc = typeof entry.shortDesc === 'string' ? entry.shortDesc : '';
 	if (typeof entry.shortDesc !== 'string') entry.shortDesc = entry.desc;
@@ -379,6 +381,7 @@ export const Dex = new class implements ModdedDex {
 	mod(modid: ID): ModdedDex {
 		if (modid === 'gen9') return this;
 		if (!window.BattleTeambuilderTable) return this;
+		if (!window.BattleTeambuilderTable[modid]) return this.forGen(+modid.charAt(3));
 		if (modid in this.moddedDexes) {
 			return this.moddedDexes[modid];
 		}
@@ -416,6 +419,7 @@ export const Dex = new class implements ModdedDex {
 		return this.mod(this.formats.get(format).mod);
 	}
 
+	images: { [path: string]: string } = {};
 	resolveAvatar(avatar: string): string {
 		if (window.BattleAvatarNumbers && avatar in BattleAvatarNumbers) {
 			avatar = BattleAvatarNumbers[avatar];
@@ -626,6 +630,10 @@ export const Dex = new class implements ModdedDex {
 			}
 			let name = nameOrSpecies || '';
 			let id = toID(nameOrSpecies);
+			if (name.includes('+')) {
+				name = name.split('+').map((part, i) => (i < 2 ? this.species.get(part).name : part)).join('+');
+				return new Species(id, name, { ...this.species.get(name.split('+')[0]), name });
+			}
 			let formid = id;
 			if (!window.BattlePokedexAltForms) window.BattlePokedexAltForms = {};
 			if (formid in window.BattlePokedexAltForms) return window.BattlePokedexAltForms[formid];
@@ -798,7 +806,9 @@ export const Dex = new class implements ModdedDex {
 	} = { gen: 6 }) {
 		const mechanicsGen = options.gen || 6;
 		let isDynamax = !!options.dynamax;
+		let modid = '';
 		if (pokemon instanceof Pokemon) {
+			modid = pokemon.side.battle.dex.modid;
 			if (pokemon.volatiles.transform) {
 				options.shiny = pokemon.volatiles.transform[2];
 				options.gender = pokemon.volatiles.transform[3];
@@ -830,7 +840,14 @@ export const Dex = new class implements ModdedDex {
 			cryurl: '',
 			shiny: options.shiny,
 		};
-		let name = species.spriteid;
+		const image = this.images[
+			`${modid}/sprites/${isFront ? 'front' : 'back'}${options.shiny ? '-shiny' : ''}/${toID(pokemon)}`
+		] || this.images[`${modid}/sprites/front/${toID(pokemon)}`];
+		if (image) {
+			const url = isFront || image.includes('/back') ? image : `${image}#flip`;
+			return { ...spriteData, url, isFrontSprite: isFront, y: isFront ? 0 : -16 };
+		}
+		let name = species.exists ? species.spriteid : '0';
 		let dir;
 		let facing;
 		if (isFront) {
@@ -1006,7 +1023,7 @@ export const Dex = new class implements ModdedDex {
 		return num;
 	}
 
-	getPokemonIcon(pokemon: string | Pokemon | ServerPokemon | Dex.PokemonSet | null, facingLeft?: boolean) {
+	getPokemonIcon(pokemon: string | Pokemon | ServerPokemon | Dex.PokemonSet | null, facingLeft?: boolean): string {
 		if (pokemon === 'pokeball') {
 			return `background:transparent url(${Dex.resourcePrefix}sprites/pokemonicons-pokeball-sheet.png) no-repeat scroll -0px 4px`;
 		} else if (pokemon === 'pokeball-statused') {
@@ -1017,6 +1034,13 @@ export const Dex = new class implements ModdedDex {
 			return `background:transparent url(${Dex.resourcePrefix}sprites/pokemonicons-pokeball-sheet.png) no-repeat scroll -80px 4px`;
 		}
 
+		const { species, speciesForme, volatiles } = (pokemon || {}) as any;
+		const name = !volatiles?.transform && volatiles?.formechange?.[1] || species || speciesForme || pokemon;
+		if (typeof name === 'string' && name.includes('+')) {
+			const [head, body] = name.split('+').map(part => this.getPokemonIcon(part, facingLeft).slice(11));
+			return `background:${head};--picon-head:${head};--picon-body:${body}${(pokemon as Pokemon).fainted ?
+				`;opacity:.3;filter:grayscale(100%) brightness(.5)` : ``}`;
+		}
 		let id = toID(pokemon);
 		if (!pokemon || typeof pokemon === 'string') pokemon = null;
 		// @ts-expect-error safe, but too lazy to cast
@@ -1034,13 +1058,15 @@ export const Dex = new class implements ModdedDex {
 		let left = (num % 12) * 40;
 		let fainted = ((pokemon as Pokemon | ServerPokemon)?.fainted ?
 			`;opacity:.3;filter:grayscale(100%) brightness(.5)` : ``);
+		const image = !window.BattlePokedex?.[id]?.num && this.images[`sprites/icon/${id}`];
+		if (image) return `background:transparent url(${image}) no-repeat scroll center / contain${fainted}`;
 		return `background:transparent url(${Dex.resourcePrefix}sprites/pokemonicons-sheet.png?v23) no-repeat scroll -${left}px -${top}px${fainted}`;
 	}
 
 	getTeambuilderSpriteData(pokemon: any, dex: ModdedDex = Dex): TeambuilderSpriteData {
 		let gen = dex.gen;
 		let id = toID(pokemon.species || pokemon);
-		let species = Dex.species.get(id);
+		let species = Dex.species.get(pokemon.species || pokemon);
 		let spriteid: string;
 		if (typeof pokemon === 'string') {
 			spriteid = species.spriteid || id;
@@ -1118,11 +1144,19 @@ export const Dex = new class implements ModdedDex {
 		const data = this.getTeambuilderSpriteData(pokemon, dex);
 		const shiny = (data.shiny ? '-shiny' : '');
 		const resize = (data.h ? `background-size:${data.h}px` : '');
+		const sprites = `${dex?.modid || ''}/sprites/front`;
+		const id = toID(pokemon.species || pokemon);
+		const image = this.images[`${sprites}${shiny}/${id}`] || this.images[`${sprites}/${id}`];
+		if (image) {
+			return `background-image:url(${image});background-position:${10 + xOffset}px ${5 + yOffset}px;background-repeat:no-repeat;background-size:96px`;
+		}
 		return `background-image:url(${Dex.resourcePrefix}${data.spriteDir}${shiny}/${data.spriteid}.png);background-position:${data.x + xOffset}px ${data.y + yOffset}px;background-repeat:no-repeat;${resize}`;
 	}
 
 	getItemIcon(item: any) {
 		let num = 0;
+		const image = !window.BattleItems?.[toID(item)]?.num && this.images[`sprites/item/${toID(item)}`];
+		if (image) return `background:transparent url(${image}) no-repeat scroll center / contain`;
 		if (typeof item === 'string' && window.BattleItems) item = window.BattleItems[toID(item)];
 		if (item?.spritenum) num = item.spritenum;
 
@@ -1136,7 +1170,8 @@ export const Dex = new class implements ModdedDex {
 		if (!type) type = '???';
 		let sanitizedType = type.replace(/\?/g, '%3f');
 		const alt = BattleLog.escapeHTML(TL.type[type] || type);
-		return `<img src="${Dex.resourcePrefix}sprites/types/${sanitizedType}.png" alt="${alt}" height="14" width="32" class="pixelated${b ? ' b' : ''}" />`;
+		const src = this.images[`sprites/type/${toID(type)}`] || `${Dex.resourcePrefix}sprites/types/${sanitizedType}.png`;
+		return `<img src="${src}" alt="${alt}" height="14" width="32" class="pixelated${b ? ' b' : ''}" />`;
 	}
 
 	getCategoryIcon(category: string | null) {
@@ -1167,6 +1202,16 @@ export const Dex = new class implements ModdedDex {
 		return this.pokeballs;
 	}
 };
+
+function applyOverrides<T extends object>(dex: ModdedDex, tableName: string, id: ID, data: T): T {
+	for (let i = Dex.gen - 1; i >= dex.gen; i--) {
+		Object.assign(data, window.BattleTeambuilderTable[`gen${i}`][tableName][id]);
+	}
+	if (dex.modid !== `gen${dex.gen}`) {
+		Object.assign(data, window.BattleTeambuilderTable[dex.modid][tableName][id]);
+	}
+	return data;
+}
 
 export class ModdedDex {
 	readonly gen: number;
@@ -1204,20 +1249,7 @@ export class ModdedDex {
 			}
 			if (this.cache.Moves.hasOwnProperty(id)) return this.cache.Moves[id];
 
-			let data = { ...Dex.moves.get(name) };
-
-			for (let i = Dex.gen - 1; i >= this.gen; i--) {
-				const table = window.BattleTeambuilderTable[`gen${i}`];
-				if (id in table.overrideMoveData) {
-					Object.assign(data, table.overrideMoveData[id]);
-				}
-			}
-			if (this.modid !== `gen${this.gen}`) {
-				const table = window.BattleTeambuilderTable[this.modid];
-				if (id in table.overrideMoveData) {
-					Object.assign(data, table.overrideMoveData[id]);
-				}
-			}
+			let data = applyOverrides(this, 'overrideMoveData', id, { ...Dex.moves.get(name) });
 			if (this.gen <= 3 && data.category !== 'Status') {
 				data.category = Dex.getGen3Category(data.type);
 			}
@@ -1237,20 +1269,7 @@ export class ModdedDex {
 			}
 			if (this.cache.Items.hasOwnProperty(id)) return this.cache.Items[id];
 
-			let data = { ...Dex.items.get(name) };
-
-			for (let i = Dex.gen - 1; i >= this.gen; i--) {
-				const table = window.BattleTeambuilderTable[`gen${i}`];
-				if (id in table.overrideItemData) {
-					Object.assign(data, table.overrideItemData[id]);
-				}
-			}
-			if (this.modid !== `gen${this.gen}`) {
-				const table = window.BattleTeambuilderTable[this.modid];
-				if (id in table.overrideItemData) {
-					Object.assign(data, table.overrideItemData[id]);
-				}
-			}
+			let data = applyOverrides(this, 'overrideItemData', id, { ...Dex.items.get(name) });
 
 			const item = new Item(id, name, data);
 			this.cache.Items[id] = item;
@@ -1261,26 +1280,14 @@ export class ModdedDex {
 	abilities = {
 		get: (name: string): Ability => {
 			let id = toID(name);
-			if (window.BattleAliases && id in BattleAliases) {
+			const table = window.BattleTeambuilderTable?.[this.modid];
+			if (window.BattleAliases && id in BattleAliases && !table?.overrideAbilityData?.[id]) {
 				name = BattleAliases[id];
 				id = toID(name);
 			}
 			if (this.cache.Abilities.hasOwnProperty(id)) return this.cache.Abilities[id];
 
-			let data = { ...Dex.abilities.get(name) };
-
-			for (let i = Dex.gen - 1; i >= this.gen; i--) {
-				const table = window.BattleTeambuilderTable[`gen${i}`];
-				if (id in table.overrideAbilityData) {
-					Object.assign(data, table.overrideAbilityData[id]);
-				}
-			}
-			if (this.modid !== `gen${this.gen}`) {
-				const table = window.BattleTeambuilderTable[this.modid];
-				if (id in table.overrideAbilityData) {
-					Object.assign(data, table.overrideAbilityData[id]);
-				}
-			}
+			let data = applyOverrides(this, 'overrideAbilityData', id, { ...Dex.abilities.get(name) });
 
 			const ability = new Ability(id, name, data);
 			this.cache.Abilities[id] = ability;
@@ -1296,24 +1303,12 @@ export class ModdedDex {
 				name = BattleAliases[id];
 				id = toID(name);
 			}
-			const baseSpecies = Dex.species.get(originalId || name);
+			if (this.cache.Species.hasOwnProperty(originalId)) return this.cache.Species[originalId];
+			const baseSpecies = Dex.species.get(name.includes('+') ? name : originalId || name);
 			id = baseSpecies.id;
 			if (this.cache.Species.hasOwnProperty(id)) return this.cache.Species[id];
 
-			let data = { ...baseSpecies };
-
-			for (let i = Dex.gen - 1; i >= this.gen; i--) {
-				const table = window.BattleTeambuilderTable[`gen${i}`];
-				if (id in table.overrideSpeciesData) {
-					Object.assign(data, table.overrideSpeciesData[id]);
-				}
-			}
-			if (this.modid !== `gen${this.gen}`) {
-				const table = window.BattleTeambuilderTable[this.modid];
-				if (id in table.overrideSpeciesData) {
-					Object.assign(data, table.overrideSpeciesData[id]);
-				}
-			}
+			let data = applyOverrides(this, 'overrideSpeciesData', id, { ...baseSpecies });
 			if (this.gen < 3 || this.modid === 'gen7letsgo') {
 				data.abilities = { 0: "No Ability" };
 			}

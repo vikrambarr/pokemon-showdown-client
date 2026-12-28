@@ -276,7 +276,10 @@ export class Pokemon implements PokemonDetails, PokemonHealth {
 			if (this.checkDetails(details.replace(', shiny', ''))) return true;
 		}
 		// the actual forme was hidden on Team Preview
-		details = details.replace(/(-[A-Za-z0-9-]+)?(, |$)/, '-*$2');
+		const hidden = this.details.split('+');
+		details = details.split('+').map((part, i) => (
+			hidden[i]?.includes('-*') ? part.replace(/(-[A-Za-z0-9-]+)?(, |$)/, '-*$2') : part
+		)).join('+');
 		return (details === this.details);
 	}
 	getIdent() {
@@ -401,7 +404,7 @@ export class Pokemon implements PokemonDetails, PokemonHealth {
 	}
 	rememberAbility(ability: string, isNotBase?: boolean) {
 		ability = Dex.abilities.get(ability).name;
-		this.ability = ability;
+		if (!this.ability.split(' / ').includes(ability)) this.ability = ability;
 		if (!this.baseAbility && !isNotBase) {
 			this.baseAbility = ability;
 		}
@@ -1074,6 +1077,15 @@ export interface ServerPokemon extends PokemonDetails, PokemonHealth {
 	teraType: string;
 	/** falsy if the pokemon is not terastallized, otherwise it is the Tera Type of the Pokemon */
 	terastallized: string;
+	modifiedStats?: Dex.StatsTable;
+	moveData?: {
+		[moveid: string]: {
+			type: Dex.TypeName,
+			category: Dex.CategoryName,
+			accuracy: [number | true, string?],
+			basePower: { [slot: string]: [number, string?] },
+		},
+	};
 }
 
 export class Battle {
@@ -3203,7 +3215,7 @@ export class Battle {
 			let poke = this.getPokemon(kwArgs.of);
 			let fromeffect = Dex.getEffect(kwArgs.from);
 			this.activateAbility(poke, fromeffect);
-			let minTimeLeft = 5;
+			let minTimeLeft = Dex.images[`${this.dex.modid}/fields/${effect.id}`] ? 0 : 5;
 			let maxTimeLeft = 0;
 			if (effect.id.endsWith('terrain')) {
 				for (let i = this.pseudoWeather.length - 1; i >= 0; i--) {
@@ -3533,6 +3545,7 @@ export class Battle {
 		}
 		case 'tier': {
 			this.tier = args[1];
+			window.DexHost?.add([this.tier]);
 			this.format = Dex.formats.get(this.tier);
 			if (this.tier.endsWith('Random Battle')) {
 				this.speciesClause = true;
@@ -3549,6 +3562,9 @@ export class Battle {
 			}
 			if (this.format.isChampions) {
 				this.dex = Dex.mod('champions' as ID);
+			}
+			if (this.format.isCustomDex) {
+				this.dex = Dex.mod(this.format.mod);
 			}
 			this.log(args);
 			break;
@@ -4026,6 +4042,11 @@ export class Battle {
 		if (this.seeking !== null) return true;
 		return !(this.paused && this.turn >= 0);
 	}
+	loadDex(step: string) {
+		if (!this.format?.isCustomDex) return null;
+		const [, name = ''] = /^\|(?:poke|switch|drag|replace|detailschange|-formechange)\|[^|]*\|([^|,]+)/.exec(step) || [];
+		return window.DexHost?.load(this.format.id, [name, ...(this.myPokemon || []).map(pokemon => pokemon.speciesForme)]);
+	}
 	nextStep() {
 		if (!this.shouldStep()) return;
 
@@ -4048,6 +4069,16 @@ export class Battle {
 				return;
 			}
 
+			const loading = this.loadDex(this.stepQueue[this.currentStep]);
+			if (loading) {
+				interruptionCount = this.scene.interruptionCount;
+				const resume = () => {
+					this.dex = Dex.mod(this.format.mod);
+					if (interruptionCount === this.scene.interruptionCount) this.nextStep();
+				};
+				loading.then(resume, resume);
+				return;
+			}
 			this.run(this.stepQueue[this.currentStep]);
 			this.currentStep++;
 			if (this.waitForAnimations === true) {

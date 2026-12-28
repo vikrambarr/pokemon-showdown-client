@@ -8,7 +8,7 @@ const {
 } = require('./translations.mts');
 
 const ROOT_PATH = path.resolve(__dirname, '..');
-const TEXT_DATA_PATH = path.resolve(ROOT_PATH, 'caches/pokemon-showdown/data/text');
+const TEXT_DATA_PATH = path.resolve(ROOT_PATH, 'caches/pokemon-showdown/data/mods/gen9/text');
 const UI_TRANSLATIONS_PATH = path.resolve(ROOT_PATH, 'translations');
 const OUTPUT_PATH = path.resolve(ROOT_PATH, 'play.pokemonshowdown.com/data/text');
 

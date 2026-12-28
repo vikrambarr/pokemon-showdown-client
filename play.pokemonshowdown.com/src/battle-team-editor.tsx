@@ -9,6 +9,7 @@
 import preact from "../js/lib/preact";
 import { type Team, Config, PS } from "./client-main.ts";
 import { Dex, type ModdedDex, toID, type ID, PSUtils, TL } from "./battle-dex.ts";
+import { DexHost } from "./battle-dex-host.ts";
 import { MiniEdit } from "./miniedit.ts";
 import { BattleLog } from "./battle-log.ts";
 import { Teams } from './battle-teams.ts';
@@ -79,10 +80,11 @@ export class TeamEditorState extends PSModel {
 		this.updateTeam(false);
 	}
 	updateTeam(readonly: boolean) {
-		if (this.team.format !== this.format.id) this.setFormat(this.team.format);
+		if (this.team.format !== this.format.id || this.dex.modid !== this.format.mod) this.setFormat(this.team.format);
 		if (this.lastPackedTeam !== this.team.packedTeam) {
-			this.sets = Teams.unpack(this.team.packedTeam);
+			this.sets = Teams.unpack(this.team.packedTeam, this.dex);
 			this.lastPackedTeam = this.team.packedTeam;
+			this.loadDex();
 		}
 		this.readonly = readonly;
 	}
@@ -91,6 +93,21 @@ export class TeamEditorState extends PSModel {
 		this.team.format = this.format.id;
 		this.dex = Dex.mod(this.format.mod);
 		this.gen = this.dex.gen;
+		this.loadDex();
+	}
+	loadDex() {
+		void DexHost.load(this.format.id, this.sets.map(set => set.species))?.then(() => {
+			const focus = this.innerFocus;
+			if (focus) this.setSearchType(focus.type as SearchType, focus.setIndex, this.getField(focus), focus.typeIndex);
+			this.lastPackedTeam = '';
+			this.update();
+		});
+	}
+	hasFusions() {
+		return !!window.BattleTeambuilderTable?.[this.format.mod]?.fusionFormats?.includes(this.format.id);
+	}
+	hasDoubleAbilities() {
+		return !!window.BattleTeambuilderTable?.[this.format.mod]?.doubleAbilityFormats?.includes(this.format.id);
 	}
 
 	stringifyFocus(focus: FocusState | null): string {
@@ -115,11 +132,11 @@ export class TeamEditorState extends PSModel {
 		if (!set) return '';
 		switch (type) {
 		case 'pokemon':
-			return set.species || '';
+			return set.species?.split('+')[Math.max(typeIndex, 0)] || '';
 		case 'item':
 			return set.item || '';
 		case 'ability':
-			return set.ability || '';
+			return set.ability?.split(' / ')[Math.max(typeIndex, 0)] || '';
 		case 'move':
 			return set.moves[typeIndex] || '';
 		case 'nickname':
@@ -778,6 +795,7 @@ export class TeamEditorState extends PSModel {
 		this.team.packedTeam = Teams.pack(this.sets);
 		this.lastPackedTeam = this.team.packedTeam;
 		this.team.iconCache = null;
+		this.loadDex();
 	}
 
 	/** undefined: loading, null: unavailable */
@@ -2217,6 +2235,13 @@ class TeamEditorForm extends preact.Component<{
 		this.handleSetChange();
 		ev.preventDefault();
 	};
+	changeFusion = (ev: Event) => {
+		const button = ev.currentTarget as HTMLButtonElement;
+		const set = this.props.editor.sets[parseInt(button.value)];
+		const [head, body] = set.species.split('+');
+		set.species = body && button.name === 'swap' ? `${body}+${head}` : head;
+		this.handleSetChange();
+	};
 	pasteSet = (ev: Event) => {
 		const target = ev.currentTarget as HTMLButtonElement;
 		const i = parseInt(target.value);
@@ -2342,7 +2367,7 @@ class TeamEditorForm extends preact.Component<{
 			'move': TL`Search moves or filter by type or category`,
 		};
 		return <div class="team-focus-editor" onKeyDown={editor.handleParentKeyDown}>
-			<div class={isSearchMode && (set?.moves.length || 0) > 5 ? 'team-focus-top' : ''}>
+			<div class={isSearchMode && ((set?.moves.length || 0) > 5 || editor.hasDoubleAbilities()) ? 'team-focus-top' : ''}>
 				<ul class="tabbar">
 					<li class="home-li"><button class="button" onClick={this.closeInnerFocus}>
 						<i class="fa fa-chevron-left" aria-hidden></i> {TL`[Back]`}
@@ -2491,9 +2516,9 @@ class TeamEditorForm extends preact.Component<{
 		const set = editor.sets[focus.setIndex];
 		if (!preserveSearch && focus.type !== 'details' && focus.type !== 'stats' && focus.type !== 'import') {
 			let value = '';
-			if (focus.type === 'pokemon') value = set?.species || '';
+			if (focus.type === 'pokemon') value = editor.getField(focus);
 			else if (focus.type === 'item') value = set?.item || '';
-			else if (focus.type === 'ability') value = set?.ability || '';
+			else if (focus.type === 'ability') value = editor.getField(focus);
 			else if (focus.type === 'move' && focus.typeIndex >= 0) value = set?.moves?.[focus.typeIndex] || '';
 			editor.setSearchType(focus.type, focus.setIndex, value, focus.typeIndex);
 			this.resetScroll();
@@ -2588,10 +2613,13 @@ class TeamEditorForm extends preact.Component<{
 		}
 
 		if (focus.type === 'pokemon') {
-			if (!canonical) return true;
+			if (!canonical && focus.typeIndex < 0) return true;
 			const set = (editor.sets[focus.setIndex] ||= { species: '', moves: [] });
-			editor.changeSpecies(set, canonical);
-			target.value = set.species;
+			const halves = set.species.split('+');
+			if (canonical !== editor.getField(focus)) halves.splice(2);
+			halves[Math.max(focus.typeIndex, 0)] = canonical;
+			editor.changeSpecies(set, halves.filter(Boolean).join('+'));
+			target.value = editor.getField(focus);
 		} else {
 			const set = editor.sets[focus.setIndex];
 			if (!set) return true;
@@ -2602,9 +2630,10 @@ class TeamEditorForm extends preact.Component<{
 				target.value = canonical;
 				break;
 			case 'ability':
-				if (canonical) set.ability = canonical;
-				else delete set.ability;
-				target.value = canonical;
+				const abilities = (set.ability || '').split(' / ');
+				abilities[Math.max(focus.typeIndex, 0)] = canonical;
+				set.ability = abilities.join(' / ').replace(/ \/ $/, '') || undefined;
+				target.value = editor.getField(focus);
 				break;
 			case 'move':
 				if (focus.typeIndex >= set.moves.length && !canonical) return true;
@@ -2971,7 +3000,9 @@ class TeamEditorForm extends preact.Component<{
 		const curField = `${focus.type}${focus.typeIndex === -1 ? '' : focus.typeIndex}`;
 		const fields: string[] = ['pokemon'];
 		if (set) {
+			if (this.props.editor.hasFusions()) fields.push('pokemon1');
 			if (this.props.editor.showAbility(set)) fields.push('ability');
+			if (this.props.editor.hasDoubleAbilities()) fields.push('ability1');
 			if (this.props.editor.showItem(set)) fields.push('item');
 			for (let i = 0; i < Math.max(4, set.moves.length); i++) fields.push(`move${i}`);
 			fields.push('stats');
@@ -3004,7 +3035,7 @@ class TeamEditorForm extends preact.Component<{
 			input?.select();
 			return !!input;
 		}
-		const nextType = next.startsWith('move') ? 'move' : next as InnerFocusType;
+		const nextType = next.replace(/\d+$/, '') as InnerFocusType;
 		const nextTypeIndex = parseInt(next.slice(nextType.length) || '-1');
 		this.changeFocus({ setIndex: focus.setIndex, type: nextType, typeIndex: nextTypeIndex }, true, false);
 		return true;
@@ -3064,7 +3095,7 @@ class TeamEditorForm extends preact.Component<{
 					<tr>
 						<td rowSpan={2} class="set-pokemon"><div class="border-collapse">
 							<span class="sprite-inner">
-								<strong class="label">{TL`Pokémon`}</strong> {}
+								<strong class="label">{TL`Pokémon`}{editor.hasFusions() && '/Head'}</strong> {}
 								{this.renderInput(i, 'pokemon', '')}
 							</span>
 						</div></td>
@@ -3087,6 +3118,11 @@ class TeamEditorForm extends preact.Component<{
 		const overfull = set.moves.length > 5 ? ' overfull' : set.moves.length > 4 ? ' overfull overfull5' : '';
 		return <div class={`set-form${isCur}`} data-set-index={i}>
 			<div style="text-align:right">
+				{editor.hasFusions() && !editor.readonly && <button
+					class="option" name="swap" onClick={this.changeFusion} value={i}
+				>
+					<i class="fa fa-random" aria-hidden></i> Swap
+				</button>} {}
 				<button class="option" onClick={this.copySet} value={i}>
 					<i class="fa fa-copy" aria-hidden></i> {
 						isCur ? TL`[Deselect]` :
@@ -3112,8 +3148,8 @@ class TeamEditorForm extends preact.Component<{
 					<td rowSpan={2} class="set-pokemon"><div class="border-collapse">
 						<span class="sprite-inner">
 							<label class="label">
-								<span>{TL`Pokémon`}</span> {}
-								{this.renderInput(i, 'pokemon', set.species)}
+								<span>{TL`Pokémon`}{editor.hasFusions() && '/Head'}</span> {}
+								{this.renderInput(i, 'pokemon', set.species.split('+')[0])}
 							</label>
 						</span>
 					</div></td>
@@ -3179,10 +3215,13 @@ class TeamEditorForm extends preact.Component<{
 				<tr>
 					<td class="set-ability"><div class="border-collapse">
 						{editor.showAbility(set) && <label class="label">
-							{TL`Ability`} {}
+							{editor.hasDoubleAbilities() ? TL`Abilities` : TL`Ability`} {}
 							{this.renderInput(
-								i, 'ability', set.ability, -1,
+								i, 'ability', editor.getField({ setIndex: i, type: 'ability', typeIndex: -1 }), -1,
 								editor.gen <= 2 ? TL`(no ability)` : TL`(choose ability)`
+							)}
+							{editor.hasDoubleAbilities() && this.renderInput(
+								i, 'ability', editor.getField({ setIndex: i, type: 'ability', typeIndex: 1 }), 1, TL`(choose ability)`
 							)}
 						</label>}
 					</div></td>
@@ -3203,6 +3242,15 @@ class TeamEditorForm extends preact.Component<{
 					{this.renderNicknameInput(i)}
 				</label>
 			</div>
+			{editor.hasFusions() && <div class={`set-nickname set-fusion${tintClass}`}>
+				<label class="label">
+					<span>Fusion/Body</span>
+					{this.renderInput(i, 'pokemon', set.species.split('+')[1], 1)}
+				</label>
+				{!editor.readonly && <button class="closebutton" onClick={this.changeFusion} value={i} aria-label={TL`[Delete]`}>
+					<i class="fa fa-times-circle" aria-hidden></i>
+				</button>}
+			</div>}
 		</div>;
 	}
 }

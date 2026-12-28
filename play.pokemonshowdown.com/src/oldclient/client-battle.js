@@ -74,6 +74,7 @@
 		leave: function () {
 			if (!this.expired) app.send('/noreply /leave ' + this.id);
 			if (this.battle) this.battle.destroy();
+			DexHost.stop(this.id);
 		},
 		requestLeave: function (e) {
 			if ((this.side || this.requireForfeit) && this.battle && !this.battleEnded && !this.expired && !this.battle.forfeitPending) {
@@ -140,6 +141,10 @@
 			if (!data) return;
 			if (data.substr(0, 6) === '|init|') {
 				return this.init(data);
+			}
+			if (data.substr(0, 5) === '|sim|') {
+				DexHost.receive(this.id, data.substr(5), this.send.bind(this));
+				return;
 			}
 			if (data.substr(0, 11) === '|cantleave|') {
 				this.requireForfeit = true;

@@ -76,11 +76,12 @@ export const Teams = new class {
 			if (buf) buf += ']';
 
 			// name
-			buf += (set.name || set.species);
+			const name = set.name || set.species.split('+')[0];
+			buf += name;
 
 			// species
 			const speciesid = this.packName(set.species || set.name);
-			buf += `|${this.packName(set.name || set.species) === speciesid ? '' : speciesid}`;
+			buf += `|${this.packName(name) === speciesid ? '' : speciesid}`;
 
 			// item
 			buf += `|${this.packName(set.item)}`;
@@ -137,10 +138,10 @@ export const Teams = new class {
 	/** Very similar to toID but without the lowercase conversion */
 	packName(this: void, name: string | undefined | null) {
 		if (!name) return '';
-		return name.replace(/[^A-Za-z0-9]+/g, '');
+		return name.replace(/[^A-Za-z0-9+/]+/g, '');
 	}
 
-	unpack(buf: string): Teams.PokemonSet[] {
+	unpack(buf: string, dex: ModdedDex = Dex): Teams.PokemonSet[] {
 		if (!buf) return [];
 
 		// first, detect if this has team metadata
@@ -170,7 +171,7 @@ export const Teams = new class {
 			// species
 			j = buf.indexOf('|', i);
 			const speciesName = buf.substring(i, j);
-			const species = Dex.species.get(speciesName || name);
+			const species = dex.species.get(speciesName || name);
 			if (!speciesName) name = species.baseSpecies;
 			set.species = species.name;
 			if (species.baseSpecies !== name) set.name = name;
@@ -178,7 +179,7 @@ export const Teams = new class {
 
 			// item
 			j = buf.indexOf('|', i);
-			set.item = Dex.items.get(buf.substring(i, j)).name;
+			set.item = dex.items.get(buf.substring(i, j)).name;
 			i = j + 1;
 
 			// ability
@@ -191,14 +192,14 @@ export const Teams = new class {
 			} else if (['', '0', '1', 'H', 'S'].includes(ability)) {
 				set.ability = species.abilities[(ability || '0') as '0'] || (ability ? '!!!ERROR!!!' : '');
 			} else {
-				set.ability = Dex.abilities.get(ability).name;
+				set.ability = ability.split('/').map(part => dex.abilities.get(part).name).join(' / ');
 			}
 			i = j + 1;
 
 			// moves
 			j = buf.indexOf('|', i);
 			set.moves = buf.substring(i, j).split(',').map(
-				moveid => Dex.moves.get(moveid).name
+				moveid => dex.moves.get(moveid).name
 			);
 			i = j + 1;
 
@@ -314,13 +315,14 @@ export const Teams = new class {
 	exportSet(set: Teams.PokemonSet, dex: ModdedDex = Dex) {
 		const newFormat = false;
 		const ability = set.ability || 'No Ability';
+		const [species, fusion, alt] = set.species.split('+');
 		let text = '';
 
 		// core
-		if (set.name && set.name !== set.species) {
-			text += `${set.name} (${set.species})`;
+		if (set.name && set.name !== species) {
+			text += `${set.name} (${species})`;
 		} else {
-			text += `${set.species}`;
+			text += `${species}`;
 		}
 		if (set.gender === 'M') text += ` (M)`;
 		if (set.gender === 'F') text += ` (F)`;
@@ -416,6 +418,8 @@ export const Teams = new class {
 		if (set.teraType) {
 			text += `Tera Type: ${set.teraType}\n`;
 		}
+		if (fusion) text += `Fusion: ${fusion}\n`;
+		if (alt) text += `Alt: ${alt}\n`;
 
 		if (!newFormat) {
 			for (let move of set.moves || []) {
@@ -508,6 +512,8 @@ export const Teams = new class {
 			set.gigantamax = true;
 		} else if (line.startsWith('Tera Type: ')) {
 			set.teraType = line.slice(11);
+		} else if (line.startsWith('Fusion: ') || line.startsWith('Alt: ')) {
+			set.species += `+${line.split(': ')[1]}`;
 		} else if (line.startsWith('EVs: ')) {
 			const evLines = line.slice(5).split('(')[0].split('/');
 			set.evs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };

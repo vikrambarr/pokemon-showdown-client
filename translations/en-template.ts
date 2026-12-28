@@ -338,7 +338,7 @@ export const translations: TranslationCatalog = {
 	// ==================================================================
 
 	// TRANSLATORS: Note that most translations of battle UI are in the server repository
-	// TRANSLATORS: In data/text/[lang]/default.ts and data/text/[lang]/names.ts
+	// TRANSLATORS: In data/mods/gen9/text/[lang]/default.ts and data/mods/gen9/text/[lang]/names.ts
 
 	// TRANSLATORS: [Team]/[Battle]/[Switch]/[Shift] are buttons in overlay controls
 	// TRANSLATORS: But they're section headers in normal battle controls

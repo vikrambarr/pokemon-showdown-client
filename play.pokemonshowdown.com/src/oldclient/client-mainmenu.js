@@ -310,6 +310,7 @@
 			var splitChallenge = challenge.split('|');
 
 			var formatName = splitChallenge[0];
+			DexHost.add([formatName]);
 			var teamFormat = splitChallenge[1];
 			var message = splitChallenge[2];
 			var acceptButtonLabel = splitChallenge[3] || 'Accept';
@@ -1091,7 +1092,7 @@
 
 			$(target).closest('.challenge').html(buf);
 			app.sendTeam(team, function () {
-				app.send(privacy + '/challenge ' + userid + ', ' + format);
+				app.send(privacy + '/challenge ' + userid + ', ' + format.replace(/^\w+/, function (id) { return Dex.formats.get(id).name; }));
 			});
 		},
 		cancelChallenge: function (i, target) {

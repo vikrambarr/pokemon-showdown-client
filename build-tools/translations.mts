@@ -18,7 +18,7 @@ export {
 const ROOT_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TRANSLATIONS_PATH = path.resolve(ROOT_PATH, 'translations');
 const TEMPLATE_PATH = path.resolve(TRANSLATIONS_PATH, 'en-template.ts');
-const TEXT_DATA_PATH = path.resolve(ROOT_PATH, 'caches/pokemon-showdown/data/text');
+const TEXT_DATA_PATH = path.resolve(ROOT_PATH, 'caches/pokemon-showdown/data/mods/gen9/text');
 
 const REGION_BY_FILE: Record<string, string> = {
 	'panel-topbar.tsx': 'Navigation',
@@ -83,7 +83,7 @@ export function updateTranslationFiles(options: { sync?: boolean } = {}): TLCall
 	}
 	if (duplicates.length) {
 		throw new Error(
-			`These keys are in both translations/en-template.ts and server's data/text/ui-template.ts; ` +
+			`These keys are in both translations/en-template.ts and server's data/mods/gen9/text/ui-template.ts; ` +
 			`one needs to be removed:\n${formatKeys(duplicates)}`
 		);
 	}

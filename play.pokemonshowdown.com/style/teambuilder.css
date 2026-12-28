@@ -773,6 +773,14 @@ you can't delete it by pressing Backspace */
 .tiny-layout .set-form .set-nickname {
 	width: 23%;
 }
+.set-form .set-fusion {
+	left: 120px;
+}
+.set-form .set-fusion .closebutton {
+	position: absolute;
+	top: -2px;
+	right: 0;
+}
 .set-form .border-collapse {
 	margin: 0 3px 0 0;
 }

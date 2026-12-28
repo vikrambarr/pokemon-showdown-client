@@ -1039,8 +1039,10 @@ export class BattleScene implements BattleSceneStub {
 		}
 		let terrain = '' as ID;
 		for (const pseudoWeatherData of this.battle.pseudoWeather) {
-			terrain = toID(pseudoWeatherData[0]);
+			if (!Dex.images[`${this.battle.dex.modid}/fields/${terrain}`]) terrain = toID(pseudoWeatherData[0]);
 		}
+		const field = Dex.images[`${this.battle.dex.modid}/fields/${terrain}`];
+		const background = field ? `url(${field})` : '';
 		if (weather === 'desolateland' || weather === 'primordialsea' || weather === 'deltastream') {
 			isIntense = true;
 		}
@@ -1054,7 +1056,7 @@ export class BattleScene implements BattleSceneStub {
 		if (instant) {
 			this.$weather.html('<em>' + weatherhtml + '</em>');
 			if (this.curWeather === weather && this.curTerrain === terrain) return;
-			this.$terrain.attr('class', terrain ? 'weather ' + terrain + 'weather' : 'weather');
+			this.$terrain.attr('class', terrain ? 'weather ' + terrain + 'weather' : 'weather').css('background', background);
 			this.curTerrain = terrain;
 			this.$weather.attr('class', weather ? 'weather ' + weather + 'weather' : 'weather');
 			this.$weather.css('opacity', isIntense || !weather ? 0.9 : 0.5);
@@ -1080,7 +1082,7 @@ export class BattleScene implements BattleSceneStub {
 				top: 360,
 				opacity: 0,
 			}, this.curTerrain ? 400 : 1, () => {
-				this.$terrain.attr('class', terrain ? 'weather ' + terrain + 'weather' : 'weather');
+				this.$terrain.attr('class', terrain ? 'weather ' + terrain + 'weather' : 'weather').css('background', background);
 				this.$terrain.animate({ top: 0, opacity: 1 }, 400);
 			});
 			this.curTerrain = terrain;
@@ -2924,6 +2926,8 @@ export class PokemonSprite extends Sprite {
 			status += '<span class="par">PAR</span> ';
 		} else if (pokemon.status === 'frz') {
 			status += '<span class="frz">FRZ</span> ';
+		} else if (pokemon.status) {
+			status += `<span class="neutral">${BattleLog.escapeHTML((pokemon.status as string).toUpperCase())}</span> `;
 		}
 		if (pokemon.terastallized) {
 			status += `<img src="${Dex.resourcePrefix}sprites/types/${encodeURIComponent(pokemon.terastallized)}.png" alt="${pokemon.terastallized}" class="pixelated" /> `;

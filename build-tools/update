@@ -68,6 +68,7 @@ const autoconfigRegex = new RegExp(`${escapeRegex(AUTOCONFIG_START)}[^]+${escape
 const autoconfig = `${AUTOCONFIG_START}
 Config.version = ${JSON.stringify(version)};
 Config.translationCachebuster = ${JSON.stringify(translationCachebuster)};
+Config.dexWorkerCachebuster = ${JSON.stringify(getCachebuster('data/dex-worker.js', 'play.pokemonshowdown.com'))};
 
 Config.routes = {
 	root: '${routes.root}',

@@ -15,6 +15,7 @@ import { FormatDropdown } from "./panel-mainmenu.tsx";
 import { Battle, type Pokemon, type ServerPokemon } from "./battle.ts";
 import { BattleScene } from "./battle-animations.ts";
 import { Dex, TL, toID, type ID } from "./battle-dex.ts";
+import { DexHost } from "./battle-dex-host.ts";
 import {
 	BattleChoiceBuilder, type BattleRequestActivePokemon, type BattleRequestSideInfo,
 	type BattleRequest, type BattleMoveRequest, type BattleSwitchRequest, type BattleTeamRequest,
@@ -238,6 +239,9 @@ export class BattleRoom extends ChatRoom {
 		case 'allowleave':
 			this.requireForfeit = false;
 			return true;
+		case 'sim':
+			DexHost.receive(this.id, args.slice(1).join('|'), msg => this.sendDirect(msg));
+			return true;
 		}
 		return false;
 	}
@@ -355,6 +359,7 @@ export class BattleRoom extends ChatRoom {
 	override destroy() {
 		this.request = null;
 		this.choices = null;
+		DexHost.stop(this.id);
 		super.destroy();
 	}
 

@@ -2370,6 +2370,14 @@ p.or:after {
 
 	box-shadow: inset 1px 1px 0 rgba(255,255,255,.6);
 }
+.setchart-fusion {
+	left: 158px;
+}
+.setchart-fusion .closebutton {
+	position: absolute;
+	top: -1px;
+	right: 1px;
+}
 .setchart {
 	border: 1px solid #999999;
 	background: #DAE5F0 no-repeat scroll 10px 5px none;

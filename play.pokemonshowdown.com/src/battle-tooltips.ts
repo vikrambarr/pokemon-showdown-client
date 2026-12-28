@@ -129,6 +129,13 @@ export class ModifiableValue {
 		this.maxValue = maxValue;
 		return true;
 	}
+	setReal([value, text]: [number | true, string?]) {
+		if (!value) return;
+		if (value === true) value = 0;
+		if (this.maxValue || Math.abs(this.value - value) < 1) return;
+		this.reset(value, this.isAccuracy);
+		if (text) this.comment.push(BattleLog.escapeHTML(text));
+	}
 	round(value: number) {
 		return value ? Number(value.toFixed(2)) : 0;
 	}
@@ -773,6 +780,8 @@ export class BattleTooltips {
 		}
 
 		const accuracy = this.getMoveAccuracy(move, value);
+		const realAccuracy = serverPokemon.moveData?.[move.id]?.accuracy;
+		if (realAccuracy) accuracy.setReal(realAccuracy);
 		text += `<p>${TL.label(TL.tag.accuracy, accuracy)}</p>`;
 		if (zEffect) text += `<p>${TL.label(TL`Z-Effect`, zEffect)}</p>`;
 
@@ -1179,6 +1188,7 @@ export class BattleTooltips {
 			}
 		}
 		if (statStagesOnly) return stats;
+		if (clientPokemon && serverPokemon.modifiedStats) return serverPokemon.modifiedStats;
 
 		const ability = toID(
 			clientPokemon?.effectiveAbility(serverPokemon) ?? (serverPokemon.ability || serverPokemon.baseAbility)
@@ -1763,6 +1773,8 @@ export class BattleTooltips {
 		if (category === 'Status' && forMaxMove) return ['Normal', 'Status']; // Max Guard
 		// can happen in obscure situations
 		if (!pokemon) return [moveType, category];
+		const moveData = serverPokemon.moveData?.[move.id];
+		if (moveData && !forMaxMove) return [moveData.type, moveData.category];
 
 		let pokemonTypes = pokemon.getTypeList(serverPokemon);
 		value.reset();
@@ -2569,7 +2581,8 @@ export class BattleTooltips {
 					`Hit ${pokemon.timesAttacked} time${pokemon.timesAttacked > 1 ? 's' : ''}` :
 					undefined);
 		}
-		if (!value.value) return value;
+		const realBasePower = target && serverPokemon.moveData?.[move.id]?.basePower[target.getIdent().slice(0, 3)];
+		if (!value.value && !realBasePower) return value;
 
 		// Other ability boosts
 		if (pokemon.status === 'brn' && move.category === 'Special') {
@@ -2713,6 +2726,7 @@ export class BattleTooltips {
 
 		// Item
 		value = this.getItemBoost(move, value, moveType);
+		if (realBasePower) value.setReal(realBasePower);
 
 		// Terastal base power floor
 		if (

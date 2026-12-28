@@ -742,6 +742,24 @@ License: GPLv2
 	width: 40px;
 	height: 30px;
 }
+.picon[style*="--picon-body"] {
+	position: relative;
+	background: none !important;
+}
+.picon[style*="--picon-body"]::before, .picon[style*="--picon-body"]::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--picon-head);
+	clip-path: inset(0 50% 0 0);
+}
+.picon[style*="--picon-body"]::after {
+	background: var(--picon-body);
+	clip-path: inset(0 0 0 50%);
+}
+img[src$="#flip"] {
+	transform: scaleX(-1);
+}
 .trainer .picon {
 	margin: 0 -4px;
 }

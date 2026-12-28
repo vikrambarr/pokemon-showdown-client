@@ -23,7 +23,7 @@ exports.createClientContext = function (files) {
 		addEventListener() {},
 	});
 	context.window = context;
-	for (const file of ['battle-dex', 'client-core', 'client-main', 'panels', ...files]) {
+	for (const file of ['battle-dex', 'battle-dex-host', 'client-core', 'client-main', 'panels', ...files]) {
 		const filename = path.resolve(__dirname, `../play.pokemonshowdown.com/js/${file}.js`);
 		vm.runInContext(fs.readFileSync(filename, 'utf8'), context, {filename});
 	}

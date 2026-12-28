@@ -19,6 +19,7 @@ import { PSLoginServer } from "./client-connection.ts";
 import type { BattleRoom } from "./panel-battle.tsx";
 import { BattleChoiceBuilder } from "./battle-choices.ts";
 import { ChatTournament, TournamentBox } from "./panel-chat-tournament.tsx";
+import { DexHost } from "./battle-dex-host.ts";
 
 declare const formatText: any; // from js/server/chat-formatter.js
 
@@ -713,6 +714,7 @@ export class ChatRoom extends PSRoom {
 		if (!challengeString) return null;
 
 		let splitChallenge = challengeString.split('|');
+		DexHost.add([splitChallenge[0]]);
 
 		const challenge = {
 			formatName: splitChallenge[0],
@@ -1394,7 +1396,7 @@ class ChatPanel extends PSRoomPanel<ChatRoom> {
 		const privacy = PS.mainmenu.adjustPrivacy();
 		if (!room.pmTarget) throw new Error("Not a PM room");
 		PS.send(`/utm ${packedTeam}`);
-		PS.send(`${privacy}/challenge ${room.pmTarget}, ${format}`);
+		PS.send(`${privacy}/challenge ${room.pmTarget}, ${format.replace(/^\w+/, id => BattleFormats[id]?.name || id)}`);
 		room.teamSent = format || '-';
 		room.update(null);
 	};

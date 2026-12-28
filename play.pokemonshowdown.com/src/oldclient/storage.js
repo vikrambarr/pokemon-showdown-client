@@ -778,17 +778,17 @@ Storage.packTeam = function (team) {
 		if (buf) buf += ']';
 
 		// name
-		buf += set.name || set.species;
+		buf += set.name || set.species.split('+')[0];
 
 		// species
-		var id = toID(set.species);
+		var id = set.species.split('+').map(toID).join('+');
 		buf += '|' + (toID(set.name || set.species) === id ? '' : id);
 
 		// item
 		buf += '|' + toID(set.item);
 
 		// ability
-		buf += '|' + toID(set.ability);
+		buf += '|' + (set.ability || '').split('/').map(toID).join('/');
 
 		// moves
 		buf += '|';
@@ -988,7 +988,8 @@ Storage.fastUnpackTeam = function (buf) {
 	return team;
 };
 
-Storage.unpackTeam = function (buf) {
+Storage.unpackTeam = function (buf, dex) {
+	dex = dex || Dex;
 	if (!buf) return [];
 
 	var team = [];
@@ -1005,25 +1006,25 @@ Storage.unpackTeam = function (buf) {
 
 		// species
 		j = buf.indexOf('|', i);
-		var species = Dex.species.get(buf.substring(i, j) || set.name);
+		var species = dex.species.get(buf.substring(i, j) || set.name);
 		set.species = species.name;
 		i = j + 1;
 
 		// item
 		j = buf.indexOf('|', i);
-		set.item = Dex.items.get(buf.substring(i, j)).name;
+		set.item = dex.items.get(buf.substring(i, j)).name;
 		i = j + 1;
 
 		// ability
 		j = buf.indexOf('|', i);
-		var ability = Dex.abilities.get(buf.substring(i, j)).name;
+		var ability = buf.substring(i, j).split('/').map(function (name) { return dex.abilities.get(name).name; }).join(' / ');
 		set.ability = (species.abilities && ability in { '': 1, 0: 1, 1: 1, H: 1 } ? species.abilities[ability || '0'] : ability);
 		i = j + 1;
 
 		// moves
 		j = buf.indexOf('|', i);
 		set.moves = buf.substring(i, j).split(',').map(function (moveid) {
-			return Dex.moves.get(moveid).name;
+			return dex.moves.get(moveid).name;
 		});
 		i = j + 1;
 
@@ -1285,6 +1286,8 @@ Storage.importTeam = function (buffer, teams) {
 		} else if (line.substr(0, 11) === 'Tera Type: ') {
 			line = line.substr(11);
 			curSet.teraType = line;
+		} else if (line.startsWith('Fusion: ') || line.startsWith('Alt: ')) {
+			curSet.species += '+' + line.split(': ')[1];
 		} else if (line.substr(0, 15) === 'Dynamax Level: ') {
 			line = line.substr(15);
 			curSet.dynamaxLevel = +line;
@@ -1380,10 +1383,11 @@ Storage.exportTeam = function (team, hidestats, shownature) {
 	var text = '';
 	for (var i = 0; i < team.length; i++) {
 		var curSet = team[i];
-		if (curSet.name && curSet.name !== curSet.species) {
-			text += '' + curSet.name + ' (' + curSet.species + ')';
+		var species = curSet.species.split('+');
+		if (curSet.name && curSet.name !== species[0]) {
+			text += '' + curSet.name + ' (' + species[0] + ')';
 		} else {
-			text += '' + curSet.species;
+			text += '' + species[0];
 		}
 		if (curSet.gender === 'M') text += ' (M)';
 		if (curSet.gender === 'F') text += ' (F)';
@@ -1418,6 +1422,8 @@ Storage.exportTeam = function (team, hidestats, shownature) {
 		if (curSet.teraType) {
 			text += 'Tera Type: ' + curSet.teraType + '  \n';
 		}
+		if (species[1]) text += 'Fusion: ' + species[1] + '  \n';
+		if (species[2]) text += 'Alt: ' + species[2] + '  \n';
 		if (!hidestats) {
 			var first = true;
 			if (curSet.evs) {

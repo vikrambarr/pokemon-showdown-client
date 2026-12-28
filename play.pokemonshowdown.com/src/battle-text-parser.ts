@@ -672,7 +672,7 @@ export class BattleTextParser {
 	speciesName(name?: string) {
 		if (!name) return '';
 		name = name.trim();
-		return Dex.text.get(Dex.species.get(name), this.language).name || name;
+		return Dex.text.get({ ...Dex.species.get(name), name }, this.language).name;
 	}
 
 	template(type: string, ...namespaces: (string | undefined)[]) {

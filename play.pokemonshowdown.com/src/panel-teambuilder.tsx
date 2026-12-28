@@ -12,6 +12,7 @@ import { Dex, PSUtils, TL, toID, type ID } from "./battle-dex.ts";
 import { Teams } from "./battle-teams.ts";
 import { BattleLog } from "./battle-log.ts";
 import { TeamEditorState } from "./battle-team-editor.tsx";
+import { DexHost } from "./battle-dex-host.ts";
 
 const ADD_FORMAT_FOLDER_VALUE = '+';
 const ADD_FOLDER_VALUE = '++';
@@ -1110,5 +1111,11 @@ class TeambuilderPanel extends PSRoomPanel<TeambuilderRoom> {
 		</PSPanelWrapper>;
 	}
 }
+
+DexHost.show = formatid => {
+	PS.join('teambuilder' as RoomID);
+	(PS.rooms['teambuilder'] as TeambuilderRoom).curFolder = formatid;
+	PS.update();
+};
 
 PS.addRoomType(TeambuilderPanel);

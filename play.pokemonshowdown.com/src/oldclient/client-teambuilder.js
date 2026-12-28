@@ -1,4 +1,18 @@
 (function (exports, $) {
+	DexHost.show = function (formatid) {
+		app.joinRoom('teambuilder');
+		app.rooms['teambuilder'].selectFolder(formatid);
+	};
+	DexHost.query = function (formatid) {
+		return new Promise(function (resolve) {
+			app.on('response:hosteddex', function listener(dex) {
+				if (dex.id !== toID(formatid)) return;
+				app.off('response:hosteddex', listener);
+				resolve(dex);
+			});
+			app.send('/crq hosteddex ' + formatid);
+		});
+	};
 
 	// this is a useful global
 	var teams;
@@ -22,17 +36,7 @@
 		focus: function () {
 			if (this.curTeam) {
 				this.curTeam.iconCache = '!';
-				this.curTeam.gen = this.getGen(this.curTeam.format);
-				this.curTeam.dex = Dex.forGen(this.curTeam.gen);
-				if (this.curTeam.format.includes('letsgo')) {
-					this.curTeam.dex = Dex.mod('gen7letsgo');
-				}
-				if (this.curTeam.format.includes('bdsp')) {
-					this.curTeam.dex = Dex.mod('gen8bdsp');
-				}
-				if (this.curTeam.format.includes('champions')) {
-					this.curTeam.dex = Dex.mod('champions');
-				}
+				this.updateDex();
 				Storage.activeSetList = this.curSetList;
 			}
 		},
@@ -101,6 +105,7 @@
 				if (this.curTeam) {
 					this.curTeam.team = Storage.packTeam(this.curSetList);
 					Storage.saveTeam(this.curTeam);
+					this.updateDex();
 				}
 				this.exportMode = false;
 			} else if (this.curSet) {
@@ -750,18 +755,9 @@
 			i = +i;
 			this.curTeam = teams[i];
 			this.curTeam.iconCache = '!';
-			this.curTeam.gen = this.getGen(this.curTeam.format);
-			this.curTeam.dex = Dex.forGen(this.curTeam.gen);
-			if (this.curTeam.format.includes('letsgo')) {
-				this.curTeam.dex = Dex.mod('gen7letsgo');
-			}
-			if (this.curTeam.format.includes('bdsp')) {
-				this.curTeam.dex = Dex.mod('gen8bdsp');
-			}
-			if (this.curTeam.format.includes('champions')) {
-				this.curTeam.dex = Dex.mod('champions');
-			}
-			Storage.activeSetList = this.curSetList = Storage.unpackTeam(this.curTeam.team);
+			this.curSetList = Storage.fastUnpackTeam(this.curTeam.team);
+			this.updateDex();
+			Storage.activeSetList = this.curSetList = Storage.unpackTeam(this.curTeam.team, this.curTeam.dex);
 			this.curTeamIndex = i;
 			this.update();
 		},
@@ -1293,20 +1289,28 @@
 			var isVGC = baseFormat.includes('battlespot') || baseFormat.includes('bss') ||
 				baseFormat.includes('vgc') || baseFormat.includes('battlefestival');
 			var isLC = baseFormat.startsWith('lc') || baseFormat.endsWith('lc');
+			var fusion = set.species && set.species.split('+');
+			var hasFusions = this.hasRule('fusionFormats');
+			var isDA = this.hasRule('doubleAbilityFormats');
+			var label = '<label>Pok&eacute;mon' + (hasFusions ? '/Head' : '') + '</label>';
 			var buf = '<li value="' + i + '">';
 			if (!set.species) {
 				if (this.deletedSet) {
 					buf += '<div class="setmenu setmenu-left"><button name="undeleteSet" class="button"><i class="fa fa-undo"></i> Undo Delete</button></div>';
 				}
 				buf += '<div class="setmenu"><button name="importSet"><i class="fa fa-upload"></i>Import</button></div>';
-				buf += '<div class="setchart pixelated" style="background-image:url(' + Dex.resourcePrefix + 'sprites/gen5/0.png);"><div class="setcol setcol-icon"><div class="setcell-sprite"></div><div class="setcell setcell-pokemon"><label>Pok&eacute;mon</label><input type="text" name="pokemon" class="textbox chartinput" value="" autocomplete="off" /></div></div></div>';
+				buf += '<div class="setchart pixelated" style="background-image:url(' + Dex.resourcePrefix + 'sprites/gen5/0.png);"><div class="setcol setcol-icon"><div class="setcell-sprite"></div><div class="setcell setcell-pokemon">' + label + '<input type="text" name="pokemon" class="textbox chartinput" value="" autocomplete="off" /></div></div></div>';
 				buf += '</li>';
 				return buf;
 			}
-			buf += '<div class="setmenu"><button name="copySet"><i class="fa fa-files-o"></i>Copy</button> <button name="importSet"><i class="fa fa-upload"></i>Import/Export</button> <button name="moveSet"><i class="fa fa-arrows"></i>Move</button> <button name="deleteSet"><i class="fa fa-trash"></i>Delete</button></div>';
+			buf += '<div class="setmenu">' + (hasFusions ? '<button name="swapFusion"><i class="fa fa-random"></i>Swap</button> ' : '') + '<button name="copySet"><i class="fa fa-files-o"></i>Copy</button> <button name="importSet"><i class="fa fa-upload"></i>Import/Export</button> <button name="moveSet"><i class="fa fa-arrows"></i>Move</button> <button name="deleteSet"><i class="fa fa-trash"></i>Delete</button></div>';
 			buf += '<div class="setchart-nickname">';
 			buf += '<label>Nickname</label><input type="text" name="nickname" class="textbox" value="' + BattleLog.escapeHTML(set.name || '') + '" placeholder="' + BattleLog.escapeHTML(species.baseSpecies) + '" />';
 			buf += '</div>';
+			if (hasFusions) {
+				buf += '<div class="setchart-nickname setchart-fusion"><label>Fusion/Body</label><input type="text" name="fusion" class="textbox chartinput" value="' + BattleLog.escapeHTML(fusion[1] || '') + '" autocomplete="off" />';
+				buf += '<button class="closebutton" name="deleteFusion" aria-label="Delete"><i class="fa fa-times-circle"></i></button></div>';
+			}
 			var spriteData = Dex.getTeambuilderSpriteData(set, this.curTeam.dex);
 			buf += '<div class="setchart' + (spriteData.pixelated ? ' pixelated' : '') + '" style="' + Dex.getTeambuilderSprite(set, this.curTeam.dex) + ';">';
 
@@ -1317,7 +1321,7 @@
 			} else {
 				buf += '<div class="setcell-sprite"></div>';
 			}
-			buf += '<div class="setcell setcell-pokemon"><label>Pok&eacute;mon</label><input type="text" name="pokemon" class="textbox chartinput" value="' + BattleLog.escapeHTML(set.species) + '" autocomplete="off" /></div></div>';
+			buf += '<div class="setcell setcell-pokemon">' + label + '<input type="text" name="pokemon" class="textbox chartinput" value="' + BattleLog.escapeHTML(fusion[0]) + '" autocomplete="off" /></div></div>';
 
 			// details
 			buf += '<div class="setcol setcol-details"><div class="setrow">';
@@ -1371,16 +1375,19 @@
 			}
 			buf += itemicon;
 			buf += '</div>';
-			buf += '<div class="setcell setcell-typeicons">';
+			buf += '<div ' + (isDA ? 'style="float:left;margin-right:0px;margin-left:4px;" ' : '') + 'class="setcell setcell-typeicons">';
 			var types = species.types;
 			if (types) {
 				for (var i = 0; i < types.length; i++) buf += Dex.getTypeIcon(types[i]);
 			}
-			buf += '</div></div>';
+			buf += '</div>';
+			var abilities = (set.ability || '').split(' / ');
+			if (isDA) buf += '<div style="margin-top:-2px;" class="setcell setcell-ability"><label>Abilities</label><input type="text" name="ability" class="textbox chartinput" value="' + BattleLog.escapeHTML(abilities[0]) + '" autocomplete="off" /><input type="text" name="ability2" class="textbox chartinput" value="' + BattleLog.escapeHTML(abilities[1]) + '" autocomplete="off" /></div>';
+			buf += '</div>';
 
 			buf += '<div class="setrow">';
 			if (this.curTeam.gen > 1 && !isLetsGo) buf += '<div class="setcell setcell-item"><label>Item</label><input type="text" name="item" class="textbox chartinput" value="' + BattleLog.escapeHTML(set.item) + '" autocomplete="off" /></div>';
-			if (this.curTeam.gen > 2 && !isLetsGo) buf += '<div class="setcell setcell-ability"><label>Ability</label><input type="text" name="ability" class="textbox chartinput" value="' + BattleLog.escapeHTML(set.ability) + '" autocomplete="off" /></div>';
+			if (this.curTeam.gen > 2 && !isLetsGo && !isDA) buf += '<div class="setcell setcell-ability"><label>Ability</label><input type="text" name="ability" class="textbox chartinput" value="' + BattleLog.escapeHTML(set.ability) + '" autocomplete="off" /></div>';
 			buf += '</div></div>';
 
 			// moves
@@ -1617,17 +1624,7 @@
 		},
 		changeFormat: function (format) {
 			this.curTeam.format = format;
-			this.curTeam.gen = this.getGen(this.curTeam.format);
-			this.curTeam.dex = Dex.forGen(this.curTeam.gen);
-			if (this.curTeam.format.includes('letsgo')) {
-				this.curTeam.dex = Dex.mod('gen7letsgo');
-			}
-			if (this.curTeam.format.includes('bdsp')) {
-				this.curTeam.dex = Dex.mod('gen8bdsp');
-			}
-			if (this.curTeam.format.includes('champions')) {
-				this.curTeam.dex = Dex.mod('champions');
-			}
+			this.updateDex();
 			this.save();
 			if (this.curTeam.gen === 5 && !Dex.loadedSpriteData['bw']) Dex.loadSpriteData('bw');
 			this.update();
@@ -1926,6 +1923,7 @@
 				this.curSetList[i] = curSet;
 			}
 			this.closePokemonImport(true);
+			this.updateDex();
 		},
 		moveSet: function (i, button) {
 			i = +($(button).closest('li').attr('value'));
@@ -2054,7 +2052,7 @@
 				.attr('style', Dex.getTeambuilderSprite(set, this.curTeam.dex))
 				.toggleClass('pixelated', !!Dex.getTeambuilderSpriteData(set, this.curTeam.dex).pixelated);
 
-			this.$('.pokemonicon-' + this.curSetLoc).css('background', Dex.getPokemonIcon(set).substr(11));
+			this.$('.pokemonicon-' + this.curSetLoc).attr('style', Dex.getPokemonIcon(set));
 
 			var item = this.curTeam.dex.items.get(set.item);
 			if (item.id) {
@@ -3122,8 +3120,10 @@
 
 		chartTypes: {
 			pokemon: 'pokemon',
+			fusion: 'pokemon',
 			item: 'item',
 			ability: 'ability',
+			ability2: 'ability',
 			move1: 'move',
 			move2: 'move',
 			move3: 'move',
@@ -3267,10 +3267,10 @@
 			var val = '';
 			var format = this.curTeam.format;
 			switch (name) {
-			case 'pokemon':
+			case 'pokemon': case 'fusion':
 				val = (id in BattlePokedex ? this.curTeam.dex.species.get(e.currentTarget.value).name : '');
 				break;
-			case 'ability':
+			case 'ability': case 'ability2':
 				if (id in BattleItems && format && (format.endsWith("dualwielding") || format.endsWith("biomechmons"))) {
 					val = BattleItems[id].name;
 				} else if (id in BattleMovedex && format && (format.endsWith("trademarked") || format.endsWith("biomechmons"))) {
@@ -3409,13 +3409,18 @@
 			case 'pokemon':
 				this.setPokemon(val, selectNext);
 				break;
+			case 'fusion':
+				var species = this.curSet.species.split('+');
+				if (val !== (species[1] || '')) this.setFusion(this.curSet, species[0], val);
+				if (selectNext) this.$('input[name=item]').select();
+				break;
 			case 'item':
 				this.curSet.item = val;
 				this.updatePokemonSprite();
 				if (selectNext) this.$(this.$('input[name=ability]').length ? 'input[name=ability]' : 'input[name=move1]').select();
 				break;
-			case 'ability':
-				this.curSet.ability = val;
+			case 'ability': case 'ability2':
+				this.curSet.ability = this.$('.setcell-ability input').get().map(function (el) { return el.value; }).filter(Boolean).join(' / ');
 				if (selectNext) this.$('input[name=move1]').select();
 				break;
 			case 'move1':
@@ -3591,8 +3596,30 @@
 				set.ivs['atk'] = (hasHiddenPower ? 30 + (set.ivs['atk'] % 2) : 31);
 			}
 		},
+		hasRule: function (ruleFormats) {
+			var table = BattleTeambuilderTable[Dex.formats.get(this.curTeam.format).mod];
+			return !!table && !!table[ruleFormats] && table[ruleFormats].includes(this.curTeam.format);
+		},
+		setFusion: function (set, head, body) {
+			set.species = head + (body && '+' + body);
+			this.save();
+			this.update();
+			if (this.curSet) this.updateChart(true);
+			this.updateDex();
+		},
+		swapFusion: function (i, button) {
+			var set = this.curSetList[+$(button).closest('li').attr('value')];
+			var species = set.species.split('+');
+			if (species[1]) this.setFusion(set, species[1], species[0]);
+		},
+		deleteFusion: function (i, button) {
+			var set = this.curSetList[+$(button).closest('li').attr('value')];
+			this.setFusion(set, set.species.split('+')[0], '');
+		},
 		setPokemon: function (val, selectNext) {
 			var set = this.curSet;
+			var body = (set.species || '').split('+')[1];
+			if (body) val += '+' + body;
 			var species = this.curTeam.dex.species.get(val);
 			if (!species.exists || set.species === species.name) {
 				if (selectNext) this.$('input[name=item]').select();
@@ -3642,6 +3669,7 @@
 			set.ivs = {};
 			set.nature = '';
 			this.updateSetTop();
+			this.updateDex();
 			if (selectNext) this.$(set.item || !this.$('input[name=item]').length ? (this.$('input[name=ability]').length ? 'input[name=ability]' : 'input[name=move1]') : 'input[name=item]').select();
 		},
 
@@ -3711,6 +3739,25 @@
 
 		// initialization
 
+		updateDex: function () {
+			this.curTeam.gen = this.getGen(this.curTeam.format);
+			this.curTeam.dex = Dex.forFormat(this.curTeam.format);
+			var isLoaded = this.curTeam.dex.modid === Dex.formats.get(this.curTeam.format).mod;
+			var loading = DexHost.load(this.curTeam.format, (this.curSetList || []).map(function (set) {
+				return set.species;
+			}));
+			var self = this;
+			if (loading) loading.then(function () {
+				if (!self.curTeam) return;
+				if (self.curSet) {
+					self.selectPokemon(self.curSetLoc);
+				} else if (isLoaded) {
+					self.update();
+				} else {
+					self.edit(self.curTeamIndex);
+				}
+			});
+		},
 		getGen: function (format) {
 			format = '' + format;
 			if (!format) return 7;

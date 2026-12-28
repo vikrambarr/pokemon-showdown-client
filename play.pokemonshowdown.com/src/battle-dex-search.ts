@@ -315,6 +315,7 @@ export class DexSearch {
 
 	textSearch(query: string): SearchRow[] {
 		query = toID(query);
+		const fullQuery = query;
 
 		this.exactMatch = false;
 		let searchType: SearchType | '' = this.typedSearch?.searchType || '';
@@ -546,6 +547,16 @@ export class DexSearch {
 			count++;
 		}
 
+		const added = window.BattleTeambuilderTable?.[this.dex.modid]?.[{
+			pokemon: 'overrideSpeciesData', item: 'overrideItemData', ability: 'overrideAbilityData', move: 'overrideMoveData',
+		}[searchType as string]!];
+		for (const id in added) {
+			if (!added[id].exists || !id.includes(fullQuery)) continue;
+			nearMatch = false;
+			if (!bufs[0].length) bufs[0] = [['header', DexSearch.getTypeName(searchType as SearchType)]];
+			bufs[0].push([searchType as SearchType, id as ID]);
+		}
+
 		let topbuf: SearchRow[] = [];
 		if (nearMatch) {
 			topbuf = [['html', `<em>No exact match found. The closest matches alphabetically are:</em>`]];
@@ -674,7 +685,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 
 	protected formatType: 'doubles' | 'bdsp' | 'bdspdoubles' | 'rs' | 'frlg' | 'bw1' | 'letsgo' | 'metronome' | 'natdex' |
 		'nfe' | 'ssdlc1' | 'ssdlc1doubles' | 'predlc' | 'predlcdoubles' | 'svdlc1' | 'svdlc1doubles' | 'stadium' | 'lc' |
-		'champions' | 'championsdoubles' | 'natdexchampions' | null = null;
+		'champions' | 'championsdoubles' | 'natdexchampions' | 'hosted' | null = null;
 	isDoubles = false;
 
 	/**
@@ -694,6 +705,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 
 	constructor(searchType: T, format = '' as ID, speciesOrSet: ID | Dex.PokemonSet = '' as ID) {
 		this.searchType = searchType;
+		const { isCustomDex, mod } = Dex.formats.get(format);
 
 		this.baseResults = null;
 		this.baseIllegalResults = null;
@@ -816,6 +828,11 @@ abstract class BattleTypedSearch<T extends SearchType> {
 			format = (this.formatType?.includes('champions') ? 'ag' : format.slice(0, -5)) as ID;
 			if (!format) format = 'anythinggoes' as ID;
 		}
+		if (isCustomDex) {
+			this.dex = Dex.mod(mod);
+			this.formatType = this.dex.modid === mod ? 'hosted' : null;
+			format = 'hosted' as ID;
+		}
 		this.format = format;
 
 		this.species = '' as ID;
@@ -935,6 +952,7 @@ abstract class BattleTypedSearch<T extends SearchType> {
 		case 'champions': return 'champions';
 		case 'championsdoubles': return 'championsdoubles';
 		case 'natdexchampions': return 'natdexchampions';
+		case 'hosted': return this.dex.modid;
 		default: return `gen${gen}`;
 		}
 	}
@@ -1210,7 +1228,8 @@ class BattlePokemonSearch extends BattleTypedSearch<'pokemon'> {
 		else if (format === 'doublesou' && dex.gen > 4) tierSet = tierSet.slice(slices.DOU);
 		else if (format === 'doublesuu') tierSet = tierSet.slice(slices.DUU);
 		else if (format === 'doublesnu') tierSet = tierSet.slice(slices.DNU || slices.DUU);
-		else if (this.formatType?.startsWith('bdsp') || this.formatType === 'letsgo' || this.formatType === 'stadium') {
+		else if (this.formatType?.startsWith('bdsp') || this.formatType === 'letsgo' || this.formatType === 'stadium' ||
+			this.formatType === 'hosted') {
 			tierSet = tierSet.slice(slices.Uber);
 		} else if (this.formatType === 'rs' || this.formatType === 'frlg') {
 			tierSet = tierSet.slice(slices.Regular);
@@ -1380,6 +1399,9 @@ class BattleAbilitySearch extends BattleTypedSearch<'ability'> {
 		abilitySet.push(['ability', toID(species.abilities['0'])]);
 		if (species.abilities['1']) {
 			abilitySet.push(['ability', toID(species.abilities['1'])]);
+		}
+		for (const slot in species.abilities) {
+			if (+slot > 1) abilitySet.push(['ability', toID(species.abilities[slot as '1'])]);
 		}
 		if (species.abilities['H']) {
 			abilitySet.push(['header', TL`Hidden Ability`]);

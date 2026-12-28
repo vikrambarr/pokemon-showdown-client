@@ -148,7 +148,7 @@ export const translations: TranslationCatalog = {
 	});
 
 	it('loads optional shared and client catalogs and compiles their placeholders and contexts', t => {
-		const sharedFile = path.resolve(__dirname, '../../caches/pokemon-showdown/data/text/test/ui.ts');
+		const sharedFile = path.resolve(__dirname, '../../caches/pokemon-showdown/data/mods/gen9/text/test/ui.ts');
 		const clientFile = path.resolve(__dirname, '../../translations/test.ts');
 		const shared = {
 			'{LABEL}: ': '{LABEL} : ',

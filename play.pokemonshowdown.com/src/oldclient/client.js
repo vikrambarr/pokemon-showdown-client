@@ -1469,6 +1469,7 @@ function toId() {
 						isTeambuilderFormat: isTeambuilderFormat,
 						effectType: 'Format'
 					};
+					if (code & 512) Object.assign(BattleFormats[id], { isCustomDex: true, mod: toID(name.split(']')[0]) });
 				}
 			}
 
@@ -1488,6 +1489,7 @@ function toId() {
 				}
 			}
 			window.BattleFormats = Dex.formats.load(BattleFormats);
+			DexHost.reset();
 			if (columnChanged) app.supports['formatColumns'] = true;
 			this.trigger('init:formats');
 		},

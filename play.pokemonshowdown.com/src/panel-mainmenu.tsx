@@ -18,6 +18,7 @@ import type { LadderFormatRoom } from "./panel-ladder.tsx";
 import type { RoomsRoom } from "./panel-rooms.tsx";
 import { TeamBox, type SelectType } from "./panel-teamdropdown.tsx";
 import { Dex, TL, toID, type ID } from "./battle-dex.ts";
+import { DexHost } from "./battle-dex-host.ts";
 import type { Args } from "./battle-text-parser.ts";
 import { BattleLog } from "./battle-log.ts"; // optional
 
@@ -354,6 +355,7 @@ export class MainMenuRoom extends PSRoom {
 					isTeambuilderFormat,
 					effectType: 'Format',
 				};
+				if (code & 512) Object.assign(BattleFormats[id], { isCustomDex: true, mod: toID(name.split(']')[0]) });
 			}
 		}
 
@@ -373,6 +375,7 @@ export class MainMenuRoom extends PSRoom {
 			}
 		}
 		window.BattleFormats = Dex.formats.load(BattleFormats);
+		DexHost.reset();
 		PS.teams.update('format');
 	}
 	handlePM(user1: string, user2: string, message?: string) {
@@ -435,6 +438,9 @@ export class MainMenuRoom extends PSRoom {
 			PS.rooms[`user-${userid}`]?.update(null);
 			PS.rooms[`viewuser-${userid}`]?.update(null);
 			PS.rooms[`users`]?.update(null);
+			break;
+		case 'hosteddex':
+			fullid += ` ${response.id}`;
 			break;
 		case 'rooms':
 			if (response.pspl) {
@@ -1110,5 +1116,7 @@ export class TeamForm extends preact.Component<{
 		</form>;
 	}
 }
+
+DexHost.query = formatid => PS.mainmenu.makeQuery('hosteddex', formatid);
 
 PS.addRoomType(NewsPanel, MainMenuPanel);
